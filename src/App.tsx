@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HSK_LEVELS } from './data/levels';
 import { VOCAB_BANK } from './data/vocab';
+import { getCachedVocabAll, useLevelVocab } from './data/vocabLoader';
 import { GRAMMAR_BANK } from './data/grammar';
 import { READING_PASSAGES } from './data/reading';
 import { WRITING_PROMPTS } from './data/writing';
@@ -72,6 +73,7 @@ export function App() {
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const { items: activeLevelVocab } = useLevelVocab(level);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -122,11 +124,38 @@ export function App() {
   const searchHits = useMemo<SearchHit[]>(() => {
     const q = foldText(query);
     if (!q) return [];
+    const rawQ = query.trim();
     const hits: SearchHit[] = [];
+    const seenHanzi = new Set<string>();
+
+    const dynamicPool = getCachedVocabAll();
+    const pool = dynamicPool.length > 0 ? dynamicPool : activeLevelVocab;
+    for (const v of pool) {
+      if (
+        v.hanzi.includes(rawQ) ||
+        (v.traditional?.includes(rawQ) ?? false) ||
+        foldText(v.pinyin).includes(q) ||
+        foldText(v.hanViet).includes(q) ||
+        foldText(v.meaningVi).includes(q) ||
+        foldText(v.meaningEn).includes(q)
+      ) {
+        seenHanzi.add(`${v.level}|${v.hanzi}`);
+        hits.push({
+          id: v.id,
+          level: v.level,
+          tab: 'vocab',
+          primary: `${v.hanzi} (${v.pinyin})`,
+          secondary: v.meaningVi || (v.hanViet ? `${v.hanViet} · ${v.meaningEn}` : v.meaningEn),
+          kind: `HSK ${v.level} · Bài ${v.lesson}`,
+        });
+        if (hits.length >= 10) break;
+      }
+    }
 
     for (const v of VOCAB_BANK) {
+      if (seenHanzi.has(`${v.level}|${v.hanzi}`)) continue;
       if (
-        v.hanzi.includes(query.trim()) ||
+        v.hanzi.includes(rawQ) ||
         foldText(v.pinyin).includes(q) ||
         foldText(v.meaning).includes(q)
       ) {
@@ -143,7 +172,7 @@ export function App() {
 
     for (const g of GRAMMAR_BANK) {
       if (
-        g.pattern.includes(query.trim()) ||
+        g.pattern.includes(rawQ) ||
         foldText(g.title).includes(q) ||
         foldText(g.explanation).includes(q)
       ) {
@@ -159,7 +188,7 @@ export function App() {
     }
 
     for (const r of READING_PASSAGES) {
-      if (r.titleZh.includes(query.trim()) || foldText(r.titleVi).includes(q)) {
+      if (r.titleZh.includes(rawQ) || foldText(r.titleVi).includes(q)) {
         hits.push({
           id: r.id,
           level: r.level,
@@ -174,7 +203,7 @@ export function App() {
     for (const w of WRITING_PROMPTS) {
       if (
         foldText(w.title).includes(q) ||
-        (w.keywords ?? []).some((k) => k.includes(query.trim()))
+        (w.keywords ?? []).some((k) => k.includes(rawQ))
       ) {
         hits.push({
           id: w.id,
@@ -187,8 +216,8 @@ export function App() {
       }
     }
 
-    return hits.slice(0, 12);
-  }, [query]);
+    return hits.slice(0, 14);
+  }, [query, activeLevelVocab]);
 
   const handleSetExamDate = (date: string, lv: HskLevel) => {
     setStore((prev) => ({ ...prev, examDate: date, examLevel: lv }));
@@ -443,6 +472,15 @@ export function App() {
           />
         )}
       </main>
+
+      <footer className="app-footer">
+        <div className="footer-inner">
+          <span>Bút Mặc HSK (笔墨 HSK) — Chương trình chuẩn HSK 2.0 (4.991 từ · HSK 1–6).</span>
+          <span>
+            Dữ liệu mở: complete-hsk-vocabulary (MIT), CC-CEDICT (CC BY-SA 4.0), hanviet-pinyin-wordlist (MIT).
+          </span>
+        </div>
+      </footer>
     </>
   );
 }

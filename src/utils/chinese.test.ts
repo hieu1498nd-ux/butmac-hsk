@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { HSK2_LEVEL_COUNTS, HSK2_TOTAL_WORDS } from '../data/vocabLoader';
 import {
   autoFormatComposition,
   buildGridRows,
@@ -61,5 +64,24 @@ describe('chinese study utilities', () => {
     expect(res.matchedChars).toBe(9);
     expect(res.totalChars).toBe(13);
     expect(res.percent).toBe(69);
+  });
+
+  it('ships complete valid HSK 2.0 per-level JSON datasets matching manifest counts', () => {
+    let total = 0;
+    for (const lv of [1, 2, 3, 4, 5, 6] as const) {
+      const filePath = path.resolve(process.cwd(), 'public', 'data', `hsk-${lv}.json`);
+      const list = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Array<{
+        id: string;
+        hanzi: string;
+        pinyin: string;
+        lesson: number;
+      }>;
+      expect(list.length).toBe(HSK2_LEVEL_COUNTS[lv]);
+      expect(list[0].hanzi.length).toBeGreaterThan(0);
+      expect(list[0].pinyin.length).toBeGreaterThan(0);
+      expect(list[0].lesson).toBeGreaterThan(0);
+      total += list.length;
+    }
+    expect(total).toBe(HSK2_TOTAL_WORDS);
   });
 });

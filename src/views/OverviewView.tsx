@@ -1,5 +1,5 @@
 import { LEVEL_META } from '../data/levels';
-import { VOCAB_BANK } from '../data/vocab';
+import { countMasteredForLevel, HSK2_LESSON_COUNTS, HSK2_LEVEL_COUNTS } from '../data/vocabLoader';
 import { GRAMMAR_BANK } from '../data/grammar';
 import { READING_PASSAGES } from '../data/reading';
 import type { AppTab, HskLevel, StudyStore } from '../types';
@@ -24,8 +24,9 @@ export function OverviewView({
   const todayKey = `${todayIso()}:${level}`;
   const doneIds = store.dailyChecks[todayKey] ?? [];
 
-  const levelVocab = VOCAB_BANK.filter((v) => v.level === level);
-  const masteredCount = levelVocab.filter((v) => store.vocabMastery[v.id] === 'mastered').length;
+  const totalVocabInDb = HSK2_LEVEL_COUNTS[level];
+  const masteredCount = countMasteredForLevel(store.vocabMastery, level);
+  const lessonCount = HSK2_LESSON_COUNTS[level];
   const levelGrammar = GRAMMAR_BANK.filter((g) => g.level === level);
   const grammarDoneCount = levelGrammar.filter((g) => store.grammarDone[g.id]).length;
   const levelReading = READING_PASSAGES.filter((r) => r.level === level);
@@ -174,9 +175,9 @@ export function OverviewView({
 
         <dl className="spec-grid">
           <div>
-            <dt>Từ vựng đã thuộc</dt>
+            <dt>Từ vựng HSK 2.0 đã thuộc</dt>
             <dd>
-              {masteredCount}/{levelVocab.length} từ trọng tâm
+              {masteredCount}/{totalVocabInDb.toLocaleString('vi-VN')} từ ({lessonCount} bài)
             </dd>
           </div>
           <div>

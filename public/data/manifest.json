@@ -1,0 +1,54 @@
+{
+  "source": "HSK 2.0 Standard Curriculum (5,000 words)",
+  "attribution": {
+    "vocabulary": "drkameleon/complete-hsk-vocabulary (MIT) & CC-CEDICT (CC BY-SA 4.0)",
+    "hanviet": "ph0ngp/hanviet-pinyin-wordlist (MIT)",
+    "lessons": "HSK Standard Course 1-6 chapter index"
+  },
+  "generatedAt": "2026-12-03T16:29:32.072Z",
+  "levels": {
+    "1": {
+      "count": 150,
+      "lessons": 15,
+      "withVietnameseMeaning": 148,
+      "withHanViet": 150,
+      "sizeKb": 36
+    },
+    "2": {
+      "count": 147,
+      "lessons": 15,
+      "withVietnameseMeaning": 134,
+      "withHanViet": 146,
+      "sizeKb": 36
+    },
+    "3": {
+      "count": 298,
+      "lessons": 20,
+      "withVietnameseMeaning": 22,
+      "withHanViet": 298,
+      "sizeKb": 70
+    },
+    "4": {
+      "count": 598,
+      "lessons": 20,
+      "withVietnameseMeaning": 23,
+      "withHanViet": 597,
+      "sizeKb": 137
+    },
+    "5": {
+      "count": 1298,
+      "lessons": 36,
+      "withVietnameseMeaning": 15,
+      "withHanViet": 1297,
+      "sizeKb": 291
+    },
+    "6": {
+      "count": 2500,
+      "lessons": 40,
+      "withVietnameseMeaning": 7,
+      "withHanViet": 2500,
+      "sizeKb": 561
+    }
+  },
+  "totalWords": 4991
+}

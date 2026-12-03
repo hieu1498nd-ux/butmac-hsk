@@ -1,6 +1,19 @@
-import type { VocabItem } from '../types';
+import type { HskLevel } from '../types';
 
-export const VOCAB_BANK: VocabItem[] = [
+export interface CuratedVocabSeed {
+  id: string;
+  level: HskLevel;
+  hanzi: string;
+  pinyin: string;
+  pos: string;
+  meaning: string;
+  exampleZh: string;
+  examplePy: string;
+  exampleVi: string;
+  topic: string;
+}
+
+export const VOCAB_BANK: CuratedVocabSeed[] = [
   // HSK 1 (18 core words)
   { id: 'v1-1', level: 1, hanzi: '你好', pinyin: 'nǐ hǎo', pos: 'Lời chào', meaning: 'Xin chào', exampleZh: '你好，很高兴认识你。', examplePy: 'Nǐ hǎo, hěn gāoxìng rènshi nǐ.', exampleVi: 'Xin chào, rất vui được quen bạn.', topic: 'Giao tiếp' },
   { id: 'v1-2', level: 1, hanzi: '谢谢', pinyin: 'xièxie', pos: 'Động từ', meaning: 'Cảm ơn', exampleZh: '谢谢你的帮助。', examplePy: 'Xièxie nǐ de bāngzhù.', exampleVi: 'Cảm ơn sự giúp đỡ của bạn.', topic: 'Giao tiếp' },

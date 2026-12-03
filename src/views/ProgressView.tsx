@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { HSK_LEVELS } from '../data/levels';
-import { VOCAB_BANK } from '../data/vocab';
+import { countMasteredForLevel, HSK2_LEVEL_COUNTS, HSK2_TOTAL_WORDS } from '../data/vocabLoader';
 import { GRAMMAR_BANK } from '../data/grammar';
 import { READING_PASSAGES } from '../data/reading';
 import type { HskLevel, StudyStore } from '../types';
@@ -51,9 +51,9 @@ export function ProgressView({
     <div className="stack-lg">
       <div className="page-head">
         <div>
-          <h1>Tiến độ học tập HSK 1–6</h1>
+          <h1>Tiến độ học tập HSK 2.0 (HSK 1–6 · {HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ)</h1>
           <p className="page-meta">
-            Toàn bộ dữ liệu được lưu cục bộ trên trình duyệt của bạn. Không thu thập tài khoản hay dữ liệu đám mây.
+            Toàn bộ dữ liệu tiến độ được lưu cục bộ trên trình duyệt của bạn. Không thu thập tài khoản hay dữ liệu đám mây.
           </p>
         </div>
         <div className="row">
@@ -89,15 +89,15 @@ export function ProgressView({
           </thead>
           <tbody>
             {HSK_LEVELS.map((lv) => {
-              const vList = VOCAB_BANK.filter((v) => v.level === lv);
-              const vDone = vList.filter((v) => store.vocabMastery[v.id] === 'mastered').length;
+              const vTotal = HSK2_LEVEL_COUNTS[lv];
+              const vDone = countMasteredForLevel(store.vocabMastery, lv);
               const gList = GRAMMAR_BANK.filter((g) => g.level === lv);
               const gDone = gList.filter((g) => store.grammarDone[g.id]).length;
               const rList = READING_PASSAGES.filter((r) => r.level === lv);
               const rDone = rList.filter((r) => store.readingDone[r.id]).length;
               const wCount = store.savedWritings.filter((w) => w.level === lv).length;
               const mList = store.mockAttempts.filter((m) => m.level === lv);
-              const pct = vList.length ? Math.round((vDone / vList.length) * 100) : 0;
+              const pct = vTotal ? Math.round((vDone / vTotal) * 100) : 0;
 
               return (
                 <tr key={lv}>
@@ -106,7 +106,7 @@ export function ProgressView({
                   </td>
                   <td style={{ minWidth: 160 }}>
                     <div>
-                      {vDone}/{vList.length} ({pct}%)
+                      {vDone}/{vTotal.toLocaleString('vi-VN')} ({pct}%)
                     </div>
                     <div className="meter-track" style={{ marginTop: 4 }}>
                       <div className="meter-fill" style={{ width: `${pct}%` }} />

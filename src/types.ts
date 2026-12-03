@@ -29,14 +29,19 @@ export interface LevelMeta {
 export interface VocabItem {
   id: string;
   level: HskLevel;
+  lesson: number;
   hanzi: string;
+  traditional?: string;
   pinyin: string;
   pos: string;
-  meaning: string;
-  exampleZh: string;
-  examplePy: string;
-  exampleVi: string;
-  topic: string;
+  radical: string;
+  hanViet: string;
+  meaningVi: string;
+  meaningEn: string;
+  classifiers?: string[];
+  exampleZh?: string;
+  examplePy?: string;
+  exampleVi?: string;
 }
 
 export interface GrammarPoint {
