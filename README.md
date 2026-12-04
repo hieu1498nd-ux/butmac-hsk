@@ -27,6 +27,13 @@ node scripts/build-hsk2-db.mjs
 - `ph0ngp/hanviet-pinyin-wordlist` (MIT): bảng tra âm Hán-Việt theo từng chữ và phiên âm.
 - Chỉ mục bài học theo Giáo trình chuẩn HSK Standard Course 1–6 (`joelypoley/hsk_standard_course_vocab`).
 
+## Tính năng quản trị, tài khoản & bảo mật
+
+- **Đăng ký / Đăng nhập (Google, Apple, Email)**: Bắt buộc người dùng đọc và đánh dấu đồng ý **Chính sách bảo mật (`2026-12-v1`)** trước khi tạo tài khoản; lưu vết phiên bản và thời điểm đồng ý.
+- **Kích hoạt Google & Apple OAuth thật qua Firebase**: Thêm 4 GitHub Actions Secrets (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`), bật Google & Apple trong Firebase Authentication và thêm tên miền `hieu1498nd-ux.github.io` vào Authorized domains.
+- **Kiểm soát lượng truy cập & hoạt động tài khoản**: Biểu đồ cột SVG hằng ngày (14 ngày), hằng tuần (8 tuần), hằng tháng (6 tháng); bảng quản lý tài khoản (khóa/mở khóa) và nhật ký thao tác thời gian thực.
+- **Xếp hạng học tập & quá trình thi thử trực quan**: Bảng xếp hạng tính điểm minh bạch theo tiến độ thực, thanh tiến trình trực tiếp trong phòng thi thử và biểu đồ xu hướng điểm thi thử theo thời gian.
+
 ## Chạy cục bộ & Kiểm thử
 
 ```bash

@@ -1,6 +1,10 @@
 import type { HskLevel, StudyStore } from '../types';
 
-const STORE_KEY = 'butmac_hsk_store_v1';
+const GUEST_STORE_KEY = 'butmac_hsk_store_v1';
+
+function keyForUid(uid: string | null): string {
+  return uid ? `butmac_hsk_store_u_${uid}` : GUEST_STORE_KEY;
+}
 
 export function defaultStore(): StudyStore {
   return {
@@ -17,9 +21,9 @@ export function defaultStore(): StudyStore {
   };
 }
 
-export function loadStore(): StudyStore {
+export function loadStoreForUid(uid: string | null): StudyStore {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
+    const raw = localStorage.getItem(keyForUid(uid));
     if (!raw) return defaultStore();
     const parsed = JSON.parse(raw) as Partial<StudyStore>;
     return {
@@ -32,12 +36,20 @@ export function loadStore(): StudyStore {
   }
 }
 
-export function saveStore(store: StudyStore): void {
+export function saveStoreForUid(uid: string | null, store: StudyStore): void {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(store));
+    localStorage.setItem(keyForUid(uid), JSON.stringify(store));
   } catch {
     // Storage quota or private browsing restriction; state remains in memory.
   }
+}
+
+export function loadStore(): StudyStore {
+  return loadStoreForUid(null);
+}
+
+export function saveStore(store: StudyStore): void {
+  saveStoreForUid(null, store);
 }
 
 export function isValidLevel(value: unknown): value is HskLevel {

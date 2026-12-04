@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HSK2_LEVEL_COUNTS, HSK2_TOTAL_WORDS } from '../data/vocabLoader';
+import { validateRegistrationInput } from '../services/auth';
+import { aggregateTraffic, computeStudyScore, toDayBucket, toMonthBucket, toWeekBucket } from '../services/analytics';
+import { defaultStore } from './storage';
 import {
   autoFormatComposition,
   buildGridRows,
@@ -83,5 +86,67 @@ describe('chinese study utilities', () => {
       total += list.length;
     }
     expect(total).toBe(HSK2_TOTAL_WORDS);
+  });
+
+  it('blocks account registration until privacy policy consent is explicitly accepted', () => {
+    const blocked = validateRegistrationInput({
+      displayName: 'Minh Anh',
+      email: 'minh@example.com',
+      password: 'secret123',
+      consentAccepted: false,
+    });
+    expect(blocked).toContain('Chính sách bảo mật');
+
+    const ok = validateRegistrationInput({
+      displayName: 'Minh Anh',
+      email: 'minh@example.com',
+      password: 'secret123',
+      consentAccepted: true,
+    });
+    expect(ok).toBeNull();
+  });
+
+  it('aggregates daily, weekly, and monthly traffic buckets accurately', () => {
+    const ref = new Date(2026, 11, 4); // 2026-12-04
+    const day = toDayBucket(ref);
+    const week = toWeekBucket(ref);
+    const month = toMonthBucket(ref);
+    const visits = [
+      { id: '1', timestamp: ref.toISOString(), day, week, month, uid: 'u1', displayName: 'A', tab: 'overview' as const, level: 1 as const },
+      { id: '2', timestamp: ref.toISOString(), day, week, month, uid: 'u1', displayName: 'A', tab: 'vocab' as const, level: 1 as const },
+      { id: '3', timestamp: ref.toISOString(), day, week, month, uid: 'u2', displayName: 'B', tab: 'mock' as const, level: 2 as const },
+    ];
+    const daily = aggregateTraffic(visits, 'daily', ref);
+    expect(daily.at(-1)?.visits).toBe(3);
+    expect(daily.at(-1)?.uniqueUsers).toBe(2);
+
+    const weekly = aggregateTraffic(visits, 'weekly', ref);
+    expect(weekly.at(-1)?.visits).toBe(3);
+
+    const monthly = aggregateTraffic(visits, 'monthly', ref);
+    expect(monthly.at(-1)?.visits).toBe(3);
+  });
+
+  it('computes deterministic study score from real learning progress', () => {
+    const st = defaultStore();
+    st.vocabMastery['hsk2-1-1'] = 'mastered';
+    st.vocabMastery['hsk2-1-2'] = 'mastered';
+    st.grammarDone['g1-1'] = true;
+    st.readingDone['r1-1'] = true;
+    st.mockAttempts.push({
+      id: 'm1',
+      examId: 'mock-hsk1',
+      level: 1,
+      title: 'HSK 1',
+      objectiveCorrect: 4,
+      objectiveTotal: 4,
+      scorePercent: 100,
+      writingChars: 20,
+      completedAt: new Date().toISOString(),
+    });
+    const res = computeStudyScore(st, 1);
+    // 2*2 + 15 + 20 + (30 + 50) = 119
+    expect(res.totalPoints).toBe(119);
+    expect(res.avgMockScore).toBe(100);
   });
 });

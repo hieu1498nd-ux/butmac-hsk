@@ -5,9 +5,26 @@ import { getCachedVocabAll, useLevelVocab } from './data/vocabLoader';
 import { GRAMMAR_BANK } from './data/grammar';
 import { READING_PASSAGES } from './data/reading';
 import { WRITING_PROMPTS } from './data/writing';
-import type { AppTab, HskLevel, MasteryState, SavedMockAttempt, SavedWriting, StudyStore } from './types';
+import type {
+  ActivityEvent,
+  AppTab,
+  HskLevel,
+  MasteryState,
+  SavedMockAttempt,
+  SavedWriting,
+  StudyStore,
+  UserAccount,
+  VisitEvent,
+} from './types';
 import { foldText, todayIso } from './utils/chinese';
-import { defaultStore, isValidLevel, loadStore, saveStore } from './utils/storage';
+import { defaultStore, isValidLevel, loadStoreForUid, saveStoreForUid } from './utils/storage';
+import {
+  getActiveAccount,
+  loadAccounts,
+  PRIVACY_POLICY_VERSION,
+  toggleAccountStatus,
+} from './services/auth';
+import { loadActivities, loadVisits, recordActivity, recordVisit } from './services/analytics';
 import { SearchIcon, SunMoonIcon } from './components/Icons';
 import { OverviewView } from './views/OverviewView';
 import { VocabView } from './views/VocabView';
@@ -17,8 +34,12 @@ import { WritingView } from './views/WritingView';
 import { SpeakingView } from './views/SpeakingView';
 import { MockExamView } from './views/MockExamView';
 import { ProgressView } from './views/ProgressView';
+import { RankingView } from './views/RankingView';
+import { AnalyticsView } from './views/AnalyticsView';
+import { AuthView } from './views/AuthView';
+import { PrivacyView } from './views/PrivacyView';
 
-const TABS: { id: AppTab; label: string }[] = [
+const NAV_TABS: { id: AppTab; label: string }[] = [
   { id: 'overview', label: 'Tổng quan' },
   { id: 'vocab', label: 'Từ vựng' },
   { id: 'grammar', label: 'Ngữ pháp' },
@@ -26,10 +47,16 @@ const TABS: { id: AppTab; label: string }[] = [
   { id: 'writing', label: 'Luyện viết' },
   { id: 'speaking', label: 'Nghe & Nói' },
   { id: 'mock', label: 'Thi thử' },
+  { id: 'ranking', label: 'Xếp hạng' },
+  { id: 'analytics', label: 'Truy cập & Tài khoản' },
   { id: 'progress', label: 'Tiến độ' },
 ];
 
-const VALID_TABS = new Set<AppTab>(TABS.map((t) => t.id));
+const VALID_TABS = new Set<AppTab>([
+  ...NAV_TABS.map((t) => t.id),
+  'auth',
+  'privacy',
+]);
 
 function readRouteFromUrl(): { level: HskLevel; tab: AppTab } {
   const params = new URLSearchParams(window.location.search);
@@ -58,7 +85,13 @@ export function App() {
   const initial = useMemo(() => readRouteFromUrl(), []);
   const [level, setLevel] = useState<HskLevel>(initial.level);
   const [tab, setTab] = useState<AppTab>(initial.tab);
-  const [store, setStore] = useState<StudyStore>(() => loadStore());
+  const [activeAccount, setActiveAccount] = useState<UserAccount | null>(() => getActiveAccount());
+  const [accounts, setAccounts] = useState<UserAccount[]>(() => loadAccounts());
+  const [store, setStore] = useState<StudyStore>(() =>
+    loadStoreForUid(getActiveAccount()?.uid ?? null)
+  );
+  const [visits, setVisits] = useState<VisitEvent[]>(() => loadVisits());
+  const [activities, setActivities] = useState<ActivityEvent[]>(() => loadActivities());
   const [showPinyin, setShowPinyin] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
@@ -73,7 +106,29 @@ export function App() {
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const visitLoggedRef = useRef(false);
   const { items: activeLevelVocab } = useLevelVocab(level);
+
+  const actor = useMemo(
+    () => ({
+      uid: activeAccount?.uid ?? 'guest',
+      displayName: activeAccount?.displayName ?? 'Khách',
+    }),
+    [activeAccount]
+  );
+
+  // Record one visit per page session on mount
+  useEffect(() => {
+    if (visitLoggedRef.current) return;
+    visitLoggedRef.current = true;
+    recordVisit({
+      uid: actor.uid,
+      displayName: actor.displayName,
+      tab: initial.tab,
+      level: initial.level,
+    });
+    setVisits(loadVisits());
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -85,8 +140,8 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    saveStore(store);
-  }, [store]);
+    saveStoreForUid(activeAccount?.uid ?? null, store);
+  }, [store, activeAccount]);
 
   useEffect(() => {
     const onPop = () => {
@@ -112,7 +167,27 @@ export function App() {
     return () => window.removeEventListener('keydown', onShortcut);
   }, []);
 
+  const logEvent = (
+    action: ActivityEvent['action'],
+    detail: string,
+    overrideActor?: { uid: string; displayName: string },
+    lv?: HskLevel
+  ) => {
+    const who = overrideActor ?? actor;
+    recordActivity({
+      uid: who.uid,
+      displayName: who.displayName,
+      action,
+      detail,
+      level: lv,
+    });
+    setActivities(loadActivities());
+  };
+
   const navigate = (nextTab: AppTab, nextLevel: HskLevel = level) => {
+    if (nextLevel !== level) {
+      logEvent('level_switch', `Chuyển sang lộ trình HSK ${nextLevel}`, undefined, nextLevel);
+    }
     setLevel(nextLevel);
     setTab(nextTab);
     const url = routeUrl(nextLevel, nextTab);
@@ -219,6 +294,59 @@ export function App() {
     return hits.slice(0, 14);
   }, [query, activeLevelVocab]);
 
+  const handleAuthChange = (
+    nextAccount: UserAccount | null,
+    kind: 'register' | 'login' | 'logout'
+  ) => {
+    const prevActor = actor;
+    setActiveAccount(nextAccount);
+    setAccounts(loadAccounts());
+    setStore(loadStoreForUid(nextAccount?.uid ?? null));
+
+    if (kind === 'register' && nextAccount) {
+      logEvent(
+        'consent_accepted',
+        `Đồng ý Chính sách bảo mật phiên bản ${PRIVACY_POLICY_VERSION}`,
+        { uid: nextAccount.uid, displayName: nextAccount.displayName }
+      );
+      logEvent(
+        'register',
+        `Đăng ký mới qua ${nextAccount.provider.toUpperCase()} (${nextAccount.email})`,
+        { uid: nextAccount.uid, displayName: nextAccount.displayName }
+      );
+      recordVisit({ uid: nextAccount.uid, displayName: nextAccount.displayName, tab: 'auth', level });
+      setVisits(loadVisits());
+    } else if (kind === 'login' && nextAccount) {
+      logEvent(
+        'login',
+        `Đăng nhập qua ${nextAccount.provider.toUpperCase()} (${nextAccount.email})`,
+        { uid: nextAccount.uid, displayName: nextAccount.displayName }
+      );
+      recordVisit({ uid: nextAccount.uid, displayName: nextAccount.displayName, tab: 'auth', level });
+      setVisits(loadVisits());
+    } else if (kind === 'logout') {
+      logEvent('logout', 'Đăng xuất tài khoản', prevActor);
+    }
+  };
+
+  const handleToggleAccountStatus = (uid: string) => {
+    const updated = toggleAccountStatus(uid);
+    const target = updated.find((a) => a.uid === uid);
+    setAccounts(updated);
+    if (activeAccount?.uid === uid && target?.status === 'suspended') {
+      setActiveAccount(null);
+      setStore(loadStoreForUid(null));
+    }
+    if (target) {
+      logEvent(
+        'status_changed',
+        `Chuyển trạng thái tài khoản ${target.displayName} → ${
+          target.status === 'active' ? 'Đang hoạt động' : 'Tạm khóa'
+        }`
+      );
+    }
+  };
+
   const handleSetExamDate = (date: string, lv: HskLevel) => {
     setStore((prev) => ({ ...prev, examDate: date, examLevel: lv }));
   };
@@ -242,11 +370,19 @@ export function App() {
   };
 
   const handleMarkGrammarDone = (id: string) => {
-    setStore((prev) => ({ ...prev, grammarDone: { ...prev.grammarDone, [id]: true } }));
+    setStore((prev) => {
+      if (prev.grammarDone[id]) return prev;
+      logEvent('grammar_done', `Hoàn thành điểm ngữ pháp ${id}`, undefined, level);
+      return { ...prev, grammarDone: { ...prev.grammarDone, [id]: true } };
+    });
   };
 
   const handleMarkReadingDone = (id: string) => {
-    setStore((prev) => ({ ...prev, readingDone: { ...prev.readingDone, [id]: true } }));
+    setStore((prev) => {
+      if (prev.readingDone[id]) return prev;
+      logEvent('reading_done', `Hoàn thành bài đọc hiểu ${id}`, undefined, level);
+      return { ...prev, readingDone: { ...prev.readingDone, [id]: true } };
+    });
   };
 
   const handleSaveDraft = (promptId: string, content: string) => {
@@ -261,6 +397,12 @@ export function App() {
       ...prev,
       savedWritings: [entry, ...prev.savedWritings].slice(0, 60),
     }));
+    logEvent(
+      'writing_saved',
+      `Lưu bài viết "${entry.title}" (${entry.charCount} chữ Hán)`,
+      undefined,
+      entry.level
+    );
   };
 
   const handleRecordSpeaking = (promptId: string, accuracy: number) => {
@@ -278,6 +420,12 @@ export function App() {
       ...prev,
       mockAttempts: [attempt, ...prev.mockAttempts].slice(0, 40),
     }));
+    logEvent(
+      'mock_completed',
+      `Hoàn thành ${attempt.title}: ${attempt.scorePercent}% (${attempt.objectiveCorrect}/${attempt.objectiveTotal}), viết ${attempt.writingChars} chữ`,
+      undefined,
+      attempt.level
+    );
   };
 
   return (
@@ -387,12 +535,21 @@ export function App() {
               <SunMoonIcon size={15} dark={theme === 'dark'} />
               <span>{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
             </button>
+
+            <button
+              type="button"
+              className={`icon-btn ${tab === 'auth' ? 'btn-primary' : ''}`}
+              aria-pressed={tab === 'auth'}
+              onClick={() => navigate('auth', level)}
+            >
+              {activeAccount ? activeAccount.displayName : 'Đăng nhập / Đăng ký'}
+            </button>
           </div>
         </div>
 
         <nav className="tab-bar" aria-label="Các khu vực học tập">
           <div className="tab-list">
-            {TABS.map((item) => (
+            {NAV_TABS.map((item) => (
               <a
                 key={item.id}
                 href={routeUrl(level, item.id)}
@@ -461,7 +618,28 @@ export function App() {
           />
         )}
         {tab === 'mock' && (
-          <MockExamView level={level} onSaveAttempt={handleSaveMockAttempt} />
+          <MockExamView
+            level={level}
+            previousAttempts={store.mockAttempts}
+            onSaveAttempt={handleSaveMockAttempt}
+            onNavigate={navigate}
+          />
+        )}
+        {tab === 'ranking' && (
+          <RankingView
+            accounts={accounts}
+            activeAccount={activeAccount}
+            activeStore={store}
+            onNavigate={navigate}
+          />
+        )}
+        {tab === 'analytics' && (
+          <AnalyticsView
+            visits={visits}
+            activities={activities}
+            accounts={accounts}
+            onToggleAccountStatus={handleToggleAccountStatus}
+          />
         )}
         {tab === 'progress' && (
           <ProgressView
@@ -471,14 +649,33 @@ export function App() {
             onResetStore={() => setStore(defaultStore())}
           />
         )}
+        {tab === 'auth' && (
+          <AuthView
+            activeAccount={activeAccount}
+            onAuthChange={handleAuthChange}
+            onNavigate={navigate}
+          />
+        )}
+        {tab === 'privacy' && <PrivacyView onNavigate={navigate} />}
       </main>
 
       <footer className="app-footer">
         <div className="footer-inner">
           <span>Bút Mặc HSK (笔墨 HSK) — Chương trình chuẩn HSK 2.0 (4.991 từ · HSK 1–6).</span>
-          <span>
-            Dữ liệu mở: complete-hsk-vocabulary (MIT), CC-CEDICT (CC BY-SA 4.0), hanviet-pinyin-wordlist (MIT).
-          </span>
+          <div className="row" style={{ gap: 14 }}>
+            <a
+              href={routeUrl(level, 'privacy')}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('privacy', level);
+              }}
+            >
+              Chính sách bảo mật ({PRIVACY_POLICY_VERSION})
+            </a>
+            <span>
+              Dữ liệu mở: complete-hsk-vocabulary (MIT), CC-CEDICT (CC BY-SA 4.0), hanviet-pinyin-wordlist (MIT).
+            </span>
+          </div>
         </div>
       </footer>
     </>

@@ -944,6 +944,42 @@ a:hover {
   background: var(--jade);
 }
 
+.chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.chart-svg {
+  width: 100%;
+  min-width: 460px;
+  height: auto;
+  display: block;
+}
+
+.consent-box {
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--seal);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.row-highlight td {
+  background: var(--seal-bg);
+}
+
+.exam-progress-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .exam-progress-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Notice banner (honest feedback) */
 .notice {
   padding: 10px 14px;

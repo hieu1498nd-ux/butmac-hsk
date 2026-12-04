@@ -8,7 +8,11 @@ export type AppTab =
   | 'writing'
   | 'speaking'
   | 'mock'
-  | 'progress';
+  | 'progress'
+  | 'ranking'
+  | 'analytics'
+  | 'auth'
+  | 'privacy';
 
 export type MasteryState = 'new' | 'learning' | 'mastered';
 
@@ -161,9 +165,78 @@ export interface SavedMockAttempt {
   title: string;
   objectiveCorrect: number;
   objectiveTotal: number;
+  listeningCorrect?: number;
+  listeningTotal?: number;
+  readingCorrect?: number;
+  readingTotal?: number;
   scorePercent: number;
   writingChars: number;
+  writingMinChars?: number;
   completedAt: string;
+}
+
+export type AuthProviderKind = 'email' | 'google' | 'apple';
+
+export interface UserAccount {
+  uid: string;
+  email: string;
+  displayName: string;
+  provider: AuthProviderKind;
+  passwordHash?: string;
+  privacyConsentVersion: string;
+  privacyConsentAt: string;
+  createdAt: string;
+  lastLoginAt: string;
+  status: 'active' | 'suspended';
+  loginCount: number;
+}
+
+export interface VisitEvent {
+  id: string;
+  timestamp: string;
+  day: string; // YYYY-MM-DD
+  week: string; // YYYY-Www
+  month: string; // YYYY-MM
+  uid: string;
+  displayName: string;
+  tab: AppTab;
+  level: HskLevel;
+}
+
+export type ActivityAction =
+  | 'register'
+  | 'login'
+  | 'logout'
+  | 'consent_accepted'
+  | 'status_changed'
+  | 'grammar_done'
+  | 'reading_done'
+  | 'writing_saved'
+  | 'mock_completed'
+  | 'level_switch';
+
+export interface ActivityEvent {
+  id: string;
+  timestamp: string;
+  uid: string;
+  displayName: string;
+  action: ActivityAction;
+  detail: string;
+  level?: HskLevel;
+}
+
+export interface LeaderboardEntry {
+  uid: string;
+  displayName: string;
+  provider: AuthProviderKind | 'guest';
+  vocabMastered: number;
+  grammarDone: number;
+  readingDone: number;
+  writingsSaved: number;
+  mockCount: number;
+  avgMockScore: number;
+  totalPoints: number;
+  lastActiveAt: string;
 }
 
 export interface StudyStore {
