@@ -1042,7 +1042,6 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: 0 6px 20px rgba(163, 38, 29, 0.08);
 }
 
 .speaking-spotlight-zh {

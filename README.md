@@ -2,6 +2,8 @@
 
 Website học trực tuyến chính thức: **https://butmachsk.vercel.app**
 
+> **Lưu ý khi triển khai lần đầu:** Nếu `butmachsk.vercel.app` báo `404: DEPLOYMENT_NOT_FOUND`, mở [vercel.com/new](https://vercel.com/new), Import repo `butmac-hsk` và đặt **Project Name** là `butmachsk` rồi bấm **Deploy**.
+
 Nền tảng web tự học tiếng Trung chuẩn **HSK 3.0 (`《新HSK教程 1–4》` cho Cấp 1–4)** và **HSK 2.0 (cho Cấp 5–6)** với tổng **6.979 từ vựng**, tích hợp bộ thiết lập mục tiêu & gợi ý lộ trình trước mỗi phần học, câu đọc Nghe & Nói phóng to nổi bật, giấy ô vuông luyện viết `方格纸`, tập viết `米字格`, **24 đề thi thử mô phỏng (HSK 2.0 & HSK 3.0)**, hệ thống xác thực tuân thủ pháp luật Việt Nam và bảng Quản trị Admin.
 
 ## Cơ sở dữ liệu Giáo trình (HSK 3.0 Cấp 1–4 & HSK 2.0 Cấp 5–6)
