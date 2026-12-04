@@ -24,17 +24,19 @@ Tái tạo toàn bộ dữ liệu từ vựng chuẩn:
 node scripts/build-curriculum-db.mjs
 ```
 
-## Đề thi thử mô phỏng HSK 2.0 & HSK 3.0 (24 đề)
+## Đề thi thử mô phỏng chuẩn Hanban (24 đề · đủ 40–101 câu)
 
-- Mỗi trình độ từ **HSK 1 đến HSK 6** đều có sẵn **ít nhất 2 đề chuẩn HSK 3.0** và **2 đề chuẩn HSK 2.0** (tổng 24 đề thi thử trên máy).
-- Đầy đủ 3 kỹ năng Nghe (`听力`), Đọc (`阅读`) và Viết (`写作`), bấm giờ phòng thi, chấm điểm tự động và giải thích đáp án chi tiết.
+- Mỗi trình độ từ **HSK 1 đến HSK 6** có sẵn **2 đề chuẩn HSK 3.0** và **2 đề chuẩn HSK 2.0** (tổng 24 đề), tham khảo bộ đề Hanban, bộ đề mô phỏng Xanh lá và Study4.
+- Đủ số lượng câu và thời lượng như phòng thi thật: HSK 1 (`40 câu · 40 phút`), HSK 2 (`60 câu · 55 phút`), HSK 3 (`80 câu · 90 phút`), HSK 4 (`100 câu · 105 phút`), HSK 5 (`100 câu · 125 phút`), HSK 6 (`101 câu · 140 phút`).
+- Quy chế thi thật: xác nhận thời lượng trước khi vào phòng thi, đếm ngược tự động nộp bài, mỗi file nghe chỉ phát **1 lần duy nhất** rồi khóa xám, bảng tổng hợp toàn bộ câu hỏi (`答题卡`) đánh dấu câu đã làm/chưa làm, cảnh báo khi rời bài thi và **AI chấm phần viết theo tiêu chuẩn Hanban** (chấm cục bộ tức thì + hỗ trợ khóa Gemini API tùy chọn).
 
 ## Tính năng nổi bật
 
-- **Thiết lập mục tiêu & Gợi ý lộ trình ngoài mỗi phần học**: Người học nhập mục tiêu điểm số, số ngày và số phút/ngày → hệ thống tự sinh chương trình học 3 giai đoạn → người học xác nhận ấn **Bắt đầu học** mới mở cửa sổ học tập.
-- **Nghe & Nói nổi bật dễ đọc**: Khung câu đọc phóng to nổi bật với 3 mức cỡ chữ (`Vừa / To / Rất to`), phiên âm màu 4 thanh điệu và tốc độ đọc linh hoạt (`0.72x / 0.9x / 1.0x`).
-- **Tuân thủ pháp luật Việt Nam về Bảo vệ Dữ liệu Cá nhân**: Đối chiếu **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15**, **Nghị định 13/2023/NĐ-CP**, **Luật An ninh mạng 2018** và **Nghị định 147/2024/NĐ-CP** với 3 ô xác nhận chủ động (không tích sẵn), tách biệt tùy chọn nhận thông báo, Cookie Banner và quyền tự xuất/xóa dữ liệu.
-- **Phân quyền Quản trị viên (Admin RBAC)**: Trang **Quản trị Admin** riêng biệt cho phép quản lý người dùng, khóa/mở khóa, cấp/thu hồi quyền Admin, xuất dữ liệu JSON, đổi mật khẩu Admin và theo dõi nhật ký kiểm toán.
+- **100% nghĩa tiếng Việt & Hán-Việt**: Toàn bộ 6.979 từ vựng HSK 1–6 đều có nghĩa tiếng Việt, âm Hán-Việt, bộ thủ, phiên âm màu 4 thanh điệu, thẻ lật bàn phím (`Space`/`←`/`→`/`S`) và bảng tập viết `米字格`.
+- **Thiết lập mục tiêu & Lưu tiến trình luyện tập**: Gợi ý lộ trình 3 giai đoạn trước lần học đầu tiên (tự động vào thẳng ở các lần quay lại); tài khoản học viên được hỏi lưu tiến trình khi chuyển mục và hiển thị mục **Tiếp tục luyện tập** ngay trên trang Tổng quan.
+- **Đăng nhập nhanh bằng Gmail / Apple ID**: Nhập trực tiếp tài khoản Gmail hoặc Apple ID (đồng ý Chính sách bảo mật khi đăng ký mới), hỗ trợ nâng cấp sang popup Firebase OAuth bất cứ lúc nào.
+- **Phân quyền rõ ràng (Khách / Học viên / Admin)**: Tài khoản khách luyện tập tự do các kỹ năng cơ bản; chỉ tài khoản học viên và Admin được vào phòng thi thử, lưu tiến trình, xem Xếp hạng, Nhật ký học và Tiến độ; Admin có bảng quản trị riêng cùng nhật ký kiểm toán.
+- **Tối ưu hiệu năng & tuân thủ pháp lý Việt Nam**: Tải lười (code-splitting) theo từng khu vực học, tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 & NĐ 13/2023/NĐ-CP với Cookie Banner, xuất JSON và quyền tự xóa dữ liệu.
 
 ## Triển khai miễn phí trên Vercel (`https://butmachsk.vercel.app`)
 
