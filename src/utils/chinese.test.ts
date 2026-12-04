@@ -11,7 +11,12 @@ import { GRAMMAR_BANK } from '../data/grammar';
 import { READING_PASSAGES } from '../data/reading';
 import { WRITING_PROMPTS } from '../data/writing';
 import { SPEAKING_PROMPTS } from '../data/speaking';
-import { DEFAULT_ADMIN_EMAIL, evaluatePasswordStrength, validateRegistrationInput } from '../services/auth';
+import {
+  DEFAULT_ADMIN_EMAIL,
+  evaluatePasswordStrength,
+  quickContinueWithProvider,
+  validateRegistrationInput,
+} from '../services/auth';
 import { aggregateTraffic, computeStudyScore, toDayBucket, toMonthBucket, toWeekBucket } from '../services/analytics';
 import { generateStudyPlan } from './studyPlan';
 import { defaultStore } from './storage';
@@ -282,5 +287,37 @@ describe('chinese study utilities', () => {
     const chunks = splitZhIntoChunks('你好，我每天学习汉语。周末我常去图书馆看书！你喜欢喝茶吗？');
     expect(chunks.length).toBe(3);
     expect(chunks[0]).toBe('你好，我每天学习汉语。');
+  });
+
+  it('allows direct Gmail/Apple ID sign-up with consent and instant return login', async () => {
+    const bag = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => bag.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          bag.set(k, v);
+        },
+        removeItem: (k: string) => {
+          bag.delete(k);
+        },
+      },
+    });
+    try {
+      await expect(quickContinueWithProvider('google', 'not-an-email', true)).rejects.toThrow();
+      await expect(quickContinueWithProvider('google', 'hocvien@gmail.com', false)).rejects.toThrow();
+      const first = await quickContinueWithProvider('google', 'hocvien@gmail.com', true);
+      expect(first.isNew).toBe(true);
+      expect(first.account.provider).toBe('google');
+      const second = await quickContinueWithProvider('google', 'hocvien@gmail.com', false);
+      expect(second.isNew).toBe(false);
+      expect(second.account.uid).toBe(first.account.uid);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
   });
 });

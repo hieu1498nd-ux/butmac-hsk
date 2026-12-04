@@ -9,7 +9,7 @@ import {
   FULLWIDTH_SPACE,
 } from '../utils/chinese';
 import { VolumeIcon } from '../components/Icons';
-import { speakZh } from '../utils/speech';
+import { speakZh, stopSpeaking } from '../utils/speech';
 
 interface WritingViewProps {
   level: HskLevel;
@@ -63,6 +63,7 @@ export function WritingView({
 
   useEffect(() => {
     if (!prompt) return;
+    stopSpeaking();
     setTimerRunning(false);
     setSecondsLeft(prompt.suggestedMinutes * 60);
     setCheckedRubric({});
@@ -72,18 +73,24 @@ export function WritingView({
   }, [prompt?.id]);
 
   useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!timerRunning) return;
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
   }, [timerRunning]);
+
+  useEffect(() => {
+    if (timerRunning && secondsLeft === 0) {
+      setTimerRunning(false);
+    }
+  }, [timerRunning, secondsLeft]);
 
   if (!prompt) return null;
 

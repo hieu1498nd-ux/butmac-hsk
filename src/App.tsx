@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HSK_LEVELS } from './data/levels';
 import { VOCAB_BANK } from './data/vocab';
 import { getCachedVocabAll, HSK2_TOTAL_WORDS, useLevelVocab } from './data/vocabLoader';
@@ -38,18 +38,37 @@ import { SearchIcon, SunMoonIcon } from './components/Icons';
 import { StudyGoalGate } from './components/StudyGoalGate';
 import { ModalDialog } from './components/ConfirmDialog';
 import { OverviewView } from './views/OverviewView';
-import { VocabView } from './views/VocabView';
-import { GrammarView } from './views/GrammarView';
-import { ReadingView } from './views/ReadingView';
-import { WritingView } from './views/WritingView';
-import { SpeakingView } from './views/SpeakingView';
-import { MockExamView } from './views/MockExamView';
-import { ProgressView } from './views/ProgressView';
-import { RankingView } from './views/RankingView';
-import { AnalyticsView } from './views/AnalyticsView';
-import { AdminView } from './views/AdminView';
-import { AuthView } from './views/AuthView';
-import { PrivacyView } from './views/PrivacyView';
+
+const VocabView = lazy(() => import('./views/VocabView').then((m) => ({ default: m.VocabView })));
+const GrammarView = lazy(() =>
+  import('./views/GrammarView').then((m) => ({ default: m.GrammarView }))
+);
+const ReadingView = lazy(() =>
+  import('./views/ReadingView').then((m) => ({ default: m.ReadingView }))
+);
+const WritingView = lazy(() =>
+  import('./views/WritingView').then((m) => ({ default: m.WritingView }))
+);
+const SpeakingView = lazy(() =>
+  import('./views/SpeakingView').then((m) => ({ default: m.SpeakingView }))
+);
+const MockExamView = lazy(() =>
+  import('./views/MockExamView').then((m) => ({ default: m.MockExamView }))
+);
+const ProgressView = lazy(() =>
+  import('./views/ProgressView').then((m) => ({ default: m.ProgressView }))
+);
+const RankingView = lazy(() =>
+  import('./views/RankingView').then((m) => ({ default: m.RankingView }))
+);
+const AnalyticsView = lazy(() =>
+  import('./views/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
+);
+const AdminView = lazy(() => import('./views/AdminView').then((m) => ({ default: m.AdminView })));
+const AuthView = lazy(() => import('./views/AuthView').then((m) => ({ default: m.AuthView })));
+const PrivacyView = lazy(() =>
+  import('./views/PrivacyView').then((m) => ({ default: m.PrivacyView }))
+);
 
 const GUEST_NAV_TABS: { id: AppTab; label: string }[] = [
   { id: 'overview', label: 'Tổng quan' },
@@ -112,6 +131,7 @@ interface SearchHit {
   primary: string;
   secondary: string;
   kind: string;
+  resumeItemId?: string;
 }
 
 interface PendingNavigation {
@@ -150,6 +170,7 @@ export function App() {
   const [mockExamRunning, setMockExamRunning] = useState(false);
   const [pendingNav, setPendingNav] = useState<PendingNavigation | null>(null);
   const practiceContextRef = useRef<{ label: string; itemId?: string }>({ label: '' });
+  const practiceEnteredRef = useRef(false);
   const [resumeTarget, setResumeTarget] = useState<{
     tab: AppTab;
     itemId?: string;
@@ -230,9 +251,13 @@ export function App() {
   useEffect(() => {
     const onPop = () => {
       stopSpeaking();
+      setMockExamRunning(false);
+      setPendingNav(null);
+      practiceEnteredRef.current = false;
       const next = readRouteFromUrl();
       setLevel(next.level);
       setTab(next.tab);
+      window.scrollTo({ top: 0, behavior: 'auto' });
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -277,6 +302,7 @@ export function App() {
     // Always stop audio immediately whenever changing pages or levels
     stopSpeaking();
     setMockExamRunning(false);
+    practiceEnteredRef.current = false;
     if (nextLevel !== level) {
       logEvent('level_switch', `Chuyển sang lộ trình HSK ${nextLevel}`, undefined, nextLevel);
     }
@@ -284,11 +310,14 @@ export function App() {
     setTab(nextTab);
     if (resumeItemId !== undefined) {
       setResumeTarget({ tab: nextTab, itemId: resumeItemId, nonce: Date.now() });
+    } else if (nextTab !== tab) {
+      setResumeTarget(null);
     }
     const url = routeUrl(nextLevel, nextTab);
     if (window.location.search !== url) {
       window.history.pushState(null, '', url);
     }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   /** Guarded navigation: intercepts active mock exams (Point 1) & student skill practice (Point 2). */
@@ -306,11 +335,11 @@ export function App() {
       return;
     }
 
-    // Point 2: Logged-in Student/Admin leaving an active Skill Practice tab -> ask to save progress
+    // Point 2: Logged-in Student/Admin leaving an actively entered Skill Practice screen -> ask to save progress
     if (
       activeAccount !== null &&
-      SKILL_PRACTICE_TABS.has(tab as Exclude<StudyModuleId, 'mock'>) &&
-      store.moduleGoals?.[`${level}:${tab}`]
+      practiceEnteredRef.current &&
+      SKILL_PRACTICE_TABS.has(tab as Exclude<StudyModuleId, 'mock'>)
     ) {
       setPendingNav({
         kind: 'practice-save',
@@ -392,6 +421,7 @@ export function App() {
           primary: `${v.hanzi} (${v.pinyin})`,
           secondary: v.meaningVi || (v.hanViet ? `${v.hanViet} · ${v.meaningEn}` : v.meaningEn),
           kind: `HSK ${v.level} · Bài ${v.lesson}`,
+          resumeItemId: String(v.lesson),
         });
         if (hits.length >= 10) break;
       }
@@ -441,6 +471,7 @@ export function App() {
           primary: r.titleZh,
           secondary: r.titleVi,
           kind: `HSK ${r.level} · Đọc hiểu`,
+          resumeItemId: r.id,
         });
       }
     }
@@ -457,6 +488,7 @@ export function App() {
           primary: w.title,
           secondary: w.keywords?.join(' · ') ?? '',
           kind: `HSK ${w.level} · Luyện viết`,
+          resumeItemId: w.id,
         });
       }
     }
@@ -660,9 +692,13 @@ export function App() {
     );
   };
 
-  const handlePracticeContext = (label: string, itemId?: string) => {
+  const handlePracticeContext = useCallback((label: string, itemId?: string) => {
     practiceContextRef.current = { label, itemId };
-  };
+  }, []);
+
+  const handlePracticeGateActive = useCallback((entered: boolean) => {
+    practiceEnteredRef.current = entered;
+  }, []);
 
   const renderStudentGate = (title: string, description: string) => (
     <section className="band stack-md">
@@ -681,6 +717,9 @@ export function App() {
 
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        Chuyển đến nội dung chính
+      </a>
       <header className="app-header">
         <div className="header-inner">
           <a
@@ -752,7 +791,7 @@ export function App() {
                         className="search-item"
                         onMouseDown={(e) => {
                           e.preventDefault();
-                          navigate(hit.tab, hit.level);
+                          navigate(hit.tab, hit.level, hit.resumeItemId ?? '');
                           setQuery('');
                           setSearchOpen(false);
                         }}
@@ -825,7 +864,14 @@ export function App() {
         </nav>
       </header>
 
-      <main className="app-main">
+      <main id="main-content" className="app-main">
+        <Suspense
+          fallback={
+            <div className="band suspense-fallback" role="status" aria-live="polite">
+              Đang tải khu vực học tập…
+            </div>
+          }
+        >
         {tab === 'overview' && (
           <OverviewView
             level={level}
@@ -843,6 +889,8 @@ export function App() {
             level={level}
             moduleId="vocab"
             savedGoal={store.moduleGoals?.[`${level}:vocab`]}
+            forceEnter={resumeTarget?.tab === 'vocab'}
+            onActiveChange={handlePracticeGateActive}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('vocab', goal)}
           >
             <VocabView
@@ -864,6 +912,8 @@ export function App() {
             level={level}
             moduleId="grammar"
             savedGoal={store.moduleGoals?.[`${level}:grammar`]}
+            forceEnter={resumeTarget?.tab === 'grammar'}
+            onActiveChange={handlePracticeGateActive}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('grammar', goal)}
           >
             <GrammarView
@@ -880,6 +930,8 @@ export function App() {
             level={level}
             moduleId="reading"
             savedGoal={store.moduleGoals?.[`${level}:reading`]}
+            forceEnter={resumeTarget?.tab === 'reading'}
+            onActiveChange={handlePracticeGateActive}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('reading', goal)}
           >
             <ReadingView
@@ -899,6 +951,8 @@ export function App() {
             level={level}
             moduleId="writing"
             savedGoal={store.moduleGoals?.[`${level}:writing`]}
+            forceEnter={resumeTarget?.tab === 'writing'}
+            onActiveChange={handlePracticeGateActive}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('writing', goal)}
           >
             <WritingView
@@ -918,6 +972,8 @@ export function App() {
             level={level}
             moduleId="speaking"
             savedGoal={store.moduleGoals?.[`${level}:speaking`]}
+            forceEnter={resumeTarget?.tab === 'speaking'}
+            onActiveChange={handlePracticeGateActive}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('speaking', goal)}
           >
             <SpeakingView
@@ -1011,6 +1067,7 @@ export function App() {
           />
         )}
         {tab === 'privacy' && <PrivacyView onNavigate={navigate} />}
+        </Suspense>
       </main>
 
       {/* Point 1: Mock Exam navigation warning dialog */}

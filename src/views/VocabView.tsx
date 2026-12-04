@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CURRICULUM_STANDARD_BY_LEVEL,
   HSK2_LESSON_COUNTS,
@@ -11,7 +11,7 @@ import { foldText } from '../utils/chinese';
 import { TonePinyin } from '../components/TonePinyin';
 import { HanziPad } from '../components/HanziPad';
 import { VolumeIcon } from '../components/Icons';
-import { canSpeakZh, speakZh } from '../utils/speech';
+import { canSpeakZh, speakZh, stopSpeaking } from '../utils/speech';
 
 interface VocabViewProps {
   level: HskLevel;
@@ -48,6 +48,7 @@ export function VocabView({
   const [flipped, setFlipped] = useState(false);
   const [practiceWord, setPracticeWord] = useState<VocabItem | null>(null);
   const [speechNotice, setSpeechNotice] = useState('');
+  const tableTopRef = useRef<HTMLDivElement | null>(null);
 
   const lessonCount = HSK2_LESSON_COUNTS[level];
   const standard = CURRICULUM_STANDARD_BY_LEVEL[level];
@@ -104,7 +105,19 @@ export function VocabView({
     setFlipped(false);
   }, [lessonFilter, statusFilter, localQuery]);
 
-  const currentCard = filtered[cardIndex] ?? filtered[0] ?? null;
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  const safeCardIndex = Math.min(cardIndex, Math.max(0, filtered.length - 1));
+  const currentCard = filtered[safeCardIndex] ?? null;
+
+  const goToPage = (nextPage: number) => {
+    setPage(nextPage);
+    tableTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const playAudio = (text: string) => {
     if (!canSpeakZh()) {
@@ -123,6 +136,14 @@ export function VocabView({
       if (e.code === 'Space') {
         e.preventDefault();
         setFlipped((v) => !v);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCardIndex((i) => (filtered.length ? (i - 1 + filtered.length) % filtered.length : 0));
+        setFlipped(false);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCardIndex((i) => (filtered.length ? (i + 1) % filtered.length : 0));
+        setFlipped(false);
       } else if (e.key === '1') {
         onSetMastery(currentCard.id, 'new');
       } else if (e.key === '2') {
@@ -286,7 +307,7 @@ export function VocabView({
           </p>
         </div>
       ) : mode === 'table' ? (
-        <div className="stack-md">
+        <div ref={tableTopRef} className="stack-md">
           <div className="table-wrap">
             <table className="data-table">
               <thead>
@@ -413,7 +434,7 @@ export function VocabView({
                   type="button"
                   className="btn btn-sm"
                   disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => goToPage(Math.max(1, safePage - 1))}
                 >
                   Trang trước
                 </button>
@@ -421,7 +442,7 @@ export function VocabView({
                   type="button"
                   className="btn btn-sm"
                   disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => goToPage(Math.min(totalPages, safePage + 1))}
                 >
                   Trang sau
                 </button>
@@ -434,7 +455,7 @@ export function VocabView({
           <div className="flashcard-stage stack-md">
             <div className="row-between">
               <span className="page-meta" style={{ margin: 0 }}>
-                Thẻ {cardIndex + 1}/{filtered.length} · Bài {currentCard.lesson}
+                Thẻ {safeCardIndex + 1}/{filtered.length} · Bài {currentCard.lesson}
                 {currentCard.radical ? ` · Bộ ${currentCard.radical}` : ''}
               </span>
               <span className={`tag ${store.vocabMastery[currentCard.id] === 'mastered' ? 'tag-jade' : ''}`}>
@@ -509,6 +530,28 @@ export function VocabView({
                 </button>
               </div>
               <div className="row">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={filtered.length <= 1}
+                  onClick={() => {
+                    setCardIndex((i) => (filtered.length ? (i - 1 + filtered.length) % filtered.length : 0));
+                    setFlipped(false);
+                  }}
+                >
+                  ← Thẻ trước
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={filtered.length <= 1}
+                  onClick={() => {
+                    setCardIndex((i) => (filtered.length ? (i + 1) % filtered.length : 0));
+                    setFlipped(false);
+                  }}
+                >
+                  Thẻ sau →
+                </button>
                 <button
                   type="button"
                   className="btn btn-sm"

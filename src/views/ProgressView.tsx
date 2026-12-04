@@ -4,6 +4,7 @@ import { countMasteredForLevel, HSK2_LEVEL_COUNTS, HSK2_TOTAL_WORDS } from '../d
 import { GRAMMAR_BANK } from '../data/grammar';
 import { READING_PASSAGES } from '../data/reading';
 import type { HskLevel, StudyStore } from '../types';
+import { defaultStore } from '../utils/storage';
 
 interface ProgressViewProps {
   store: StudyStore;
@@ -35,12 +36,28 @@ export function ProgressView({
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as StudyStore;
+      const parsed = JSON.parse(text) as Partial<StudyStore>;
       if (!parsed || typeof parsed !== 'object' || !parsed.vocabMastery) {
         setImportMsg('Tệp JSON không đúng định dạng sao lưu của Bút Mặc HSK.');
         return;
       }
-      onImportStore(parsed);
+      const base = defaultStore();
+      onImportStore({
+        ...base,
+        ...parsed,
+        dailyChecks: parsed.dailyChecks ?? base.dailyChecks,
+        vocabMastery: parsed.vocabMastery ?? base.vocabMastery,
+        grammarDone: parsed.grammarDone ?? base.grammarDone,
+        readingDone: parsed.readingDone ?? base.readingDone,
+        writingDrafts: parsed.writingDrafts ?? base.writingDrafts,
+        savedWritings: Array.isArray(parsed.savedWritings) ? parsed.savedWritings : [],
+        speakingDone: parsed.speakingDone ?? base.speakingDone,
+        mockAttempts: Array.isArray(parsed.mockAttempts) ? parsed.mockAttempts : [],
+        moduleGoals: parsed.moduleGoals ?? base.moduleGoals,
+        savedPracticeSessions: Array.isArray(parsed.savedPracticeSessions)
+          ? parsed.savedPracticeSessions
+          : [],
+      });
       setImportMsg('Đã khôi phục dữ liệu học tập thành công.');
     } catch {
       setImportMsg('Không đọc được tệp JSON. Kiểm tra lại tệp sao lưu của bạn.');

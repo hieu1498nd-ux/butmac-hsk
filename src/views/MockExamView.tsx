@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getMockExams, MOCK_EXAMS } from '../data/mocks';
 import { buildFullOfficialExam, OFFICIAL_EXAM_BLUEPRINTS } from '../data/mockExamAssembler';
 import { useLevelVocab } from '../data/vocabLoader';
@@ -61,8 +61,10 @@ export function MockExamView({
   const [submitted, setSubmitted] = useState(false);
   const [showStartConfirm, setShowStartConfirm] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showSheetModal, setShowSheetModal] = useState(false);
   const [sheetFilter, setSheetFilter] = useState<'all' | 'unanswered' | 'answered' | 'flagged'>('all');
+  const submittedRef = useRef(false);
 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -98,8 +100,10 @@ export function MockExamView({
   useEffect(() => {
     stopSpeaking();
     setPlayingAudioId(null);
+    submittedRef.current = false;
     setStarted(false);
     setSubmitted(false);
+    setShowSubmitConfirm(false);
     setCurrentIdx(0);
     setAnswers({});
     setWritingAnswers({});
@@ -109,19 +113,51 @@ export function MockExamView({
     setSecondsLeft(blueprint.durationMinutes * 60);
   }, [baseExam.id, blueprint.durationMinutes]);
 
+  // Countdown tick only — side effects run in a dedicated effect below so latest answers are graded
   useEffect(() => {
     if (!started || submitted) return;
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          handleSubmitExam();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
   }, [started, submitted]);
+
+  // Auto-submit once with fresh answers when the exam timer reaches 00:00
+  useEffect(() => {
+    if (!started || submitted || secondsLeft > 0 || submittedRef.current) return;
+    handleSubmitExam();
+  }, [started, submitted, secondsLeft]);
+
+  // Keyboard navigation between questions (ArrowLeft / ArrowRight) outside text fields
+  useEffect(() => {
+    if (!started || showStartConfirm || showExitConfirm || showSubmitConfirm || showSheetModal) {
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stopSpeaking();
+        setPlayingAudioId(null);
+        setCurrentIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stopSpeaking();
+        setPlayingAudioId(null);
+        setCurrentIdx((i) => Math.min(exam.questions.length - 1, i + 1));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [
+    started,
+    showStartConfirm,
+    showExitConfirm,
+    showSubmitConfirm,
+    showSheetModal,
+    exam.questions.length,
+  ]);
 
   // Point 5: Guest accounts cannot take mock exams
   if (!activeAccount) {
@@ -220,9 +256,12 @@ export function MockExamView({
   };
 
   function handleSubmitExam() {
+    if (submittedRef.current) return;
+    submittedRef.current = true;
     stopSpeaking();
     setPlayingAudioId(null);
     setSubmitted(true);
+    setShowSubmitConfirm(false);
     setShowSheetModal(false);
 
     const localGrade =
@@ -269,7 +308,9 @@ export function MockExamView({
 
   const confirmStartExam = () => {
     stopSpeaking();
+    submittedRef.current = false;
     setShowStartConfirm(false);
+    setShowSubmitConfirm(false);
     setStarted(true);
     setSubmitted(false);
     setCurrentIdx(0);
@@ -283,8 +324,10 @@ export function MockExamView({
 
   const confirmExitExam = () => {
     stopSpeaking();
+    submittedRef.current = false;
     setPlayingAudioId(null);
     setShowExitConfirm(false);
+    setShowSubmitConfirm(false);
     setStarted(false);
     setSubmitted(false);
     setAnswers({});
@@ -317,7 +360,7 @@ export function MockExamView({
         {started && (
           <div className="row">
             <span className="tag tag-seal">{exam.standard}</span>
-            <span className="tag" aria-live="polite">
+            <span className={`tag ${secondsLeft <= 300 && !submitted ? 'tag-seal' : ''}`} aria-live="polite">
               Còn lại: {mins}:{secs}
             </span>
             <button
@@ -667,7 +710,7 @@ export function MockExamView({
               })}
             </aside>
 
-            <section className="band stack-md" style={{ fontSize: `${fontScale}rem` }}>
+            <section className="band stack-md mock-question-panel" style={{ fontSize: `${fontScale}rem` }}>
               <div className="row-between">
                 <div className="row">
                   <span className="tag tag-slate">
@@ -872,7 +915,11 @@ export function MockExamView({
 
               <div className="stack-sm">
                 {!submitted ? (
-                  <button type="button" className="btn btn-primary" onClick={handleSubmitExam}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setShowSubmitConfirm(true)}
+                  >
                     Nộp bài &amp; AI chấm điểm
                   </button>
                 ) : (
@@ -939,6 +986,50 @@ export function MockExamView({
           </button>
           <button type="button" className="btn" onClick={confirmExitExam}>
             Xác nhận thoát &amp; hủy bài thi
+          </button>
+        </div>
+      </ModalDialog>
+
+      {/* Submit confirmation dialog — prevents accidental early submit */}
+      <ModalDialog
+        open={showSubmitConfirm}
+        title="Xác nhận nộp bài thi thử"
+        onClose={() => setShowSubmitConfirm(false)}
+      >
+        {unansweredTotal > 0 ? (
+          <div className="notice notice-warn">
+            Bạn còn <strong>{unansweredTotal}/{exam.questions.length} câu chưa trả lời</strong>
+            {flaggedCount > 0 ? ` và ${flaggedCount} câu đang đánh dấu ★` : ''}. Thời gian còn lại:{' '}
+            <strong>
+              {mins}:{secs}
+            </strong>
+            .
+          </div>
+        ) : (
+          <div className="notice notice-ok">
+            Bạn đã trả lời đủ {answeredTotal}/{exam.questions.length} câu hỏi
+            {flaggedCount > 0 ? ` (còn ${flaggedCount} câu đánh dấu ★ xem lại)` : ''}. Sẵn sàng nộp bài để chấm điểm ngay?
+          </div>
+        )}
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          {unansweredTotal > 0 && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setShowSubmitConfirm(false);
+                setSheetFilter('unanswered');
+                setShowSheetModal(true);
+              }}
+            >
+              Xem {unansweredTotal} câu chưa làm
+            </button>
+          )}
+          <button type="button" className="btn" onClick={() => setShowSubmitConfirm(false)}>
+            Quay lại làm tiếp
+          </button>
+          <button type="button" className="btn btn-primary" onClick={handleSubmitExam}>
+            Xác nhận nộp bài ngay
           </button>
         </div>
       </ModalDialog>

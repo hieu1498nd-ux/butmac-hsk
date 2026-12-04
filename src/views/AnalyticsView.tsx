@@ -98,7 +98,7 @@ export function AnalyticsView({
         'level_switch',
       ].includes(a.action)
     );
-  }, [activities, activityFilter]);
+  }, [scopedActivities, activityFilter]);
 
   const firebaseConnected = isFirebaseConfigured();
 
@@ -106,7 +106,11 @@ export function AnalyticsView({
     <div className="stack-lg">
       <div className="page-head">
         <div>
-          <h1>Kiểm soát lượng truy cập &amp; Hoạt động tài khoản</h1>
+          <h1>
+            {isAdmin
+              ? 'Kiểm soát lượng truy cập & Hoạt động tài khoản'
+              : 'Nhật ký học tập & Hoạt động cá nhân'}
+          </h1>
           <p className="page-meta">
             {firebaseConnected
               ? 'Đang ghi nhận thực tế và đồng bộ lên Cloud Firestore.'

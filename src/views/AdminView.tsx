@@ -484,7 +484,7 @@ export function AdminView({
                 className="input"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="hocvien@butmachsk.io"
+                placeholder="hocvien@gmail.com"
                 required
               />
             </div>
@@ -548,6 +548,15 @@ export function AdminView({
           <div className="notice" style={{ marginTop: 'auto' }}>
             <strong>Tuân thủ pháp lý:</strong> Mọi thao tác quản trị (cấp quyền, khóa, xuất dữ liệu, xóa tài khoản) đều được lưu vết trong Nhật ký Kiểm toán bên dưới.
           </div>
+
+          <details style={{ paddingTop: 8, borderTop: '1px solid var(--rule)' }}>
+            <summary style={{ cursor: 'pointer', fontSize: '0.88rem', fontWeight: 600 }}>
+              Tùy chọn nâng cao (Quản trị viên): Nối cửa sổ OAuth Google/Apple qua Firebase
+            </summary>
+            <p className="page-meta" style={{ margin: '6px 0 0' }}>
+              Mặc định học viên vào thẳng bằng nhập Gmail / Apple ID 1 bước. Nếu muốn bật thêm cửa sổ popup OAuth đồng bộ Cloud Firestore, thêm 4 biến <code>VITE_FIREBASE_API_KEY</code>, <code>VITE_FIREBASE_AUTH_DOMAIN</code>, <code>VITE_FIREBASE_PROJECT_ID</code>, <code>VITE_FIREBASE_APP_ID</code> trên Vercel và bật Google/Apple trong Firebase Console.
+            </p>
+          </details>
         </section>
       </div>
 

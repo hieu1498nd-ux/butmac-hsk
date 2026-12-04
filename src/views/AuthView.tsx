@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppTab, StudyStore, UserAccount } from '../types';
 import {
   DEFAULT_ADMIN_UID,
@@ -54,6 +54,13 @@ export function AuthView({
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [quickProvider, setQuickProvider] = useState<'google' | 'apple' | null>(null);
   const [quickEmail, setQuickEmail] = useState('');
+  const quickInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (quickProvider) {
+      quickInputRef.current?.focus();
+    }
+  }, [quickProvider]);
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -445,6 +452,7 @@ export function AuthView({
                     : 'Nhập địa chỉ email Apple ID của bạn'}
                 </label>
                 <input
+                  ref={quickInputRef}
                   id="quick-provider-email"
                   type="email"
                   autoComplete="email"

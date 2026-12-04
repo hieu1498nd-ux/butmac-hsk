@@ -1148,12 +1148,42 @@ a:hover {
   gap: 12px;
 }
 
+/* Skip link for keyboard accessibility */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 60;
+  padding: 8px 14px;
+  background: var(--seal);
+  color: var(--seal-ink);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 12px;
+}
+
+.suspense-fallback {
+  text-align: center;
+  color: var(--ink-muted);
+  padding: 28px 18px;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .split-2,
   .split-equal,
   .mock-room {
     grid-template-columns: 1fr;
+  }
+  .mock-question-panel {
+    order: -1;
+  }
+  .mock-nav-scroll {
+    display: none;
   }
 }
 
@@ -1173,6 +1203,10 @@ a:hover {
   }
   .search-wrap {
     max-width: none;
+  }
+  .cookie-banner-inner {
+    padding: 10px 12px;
+    gap: 8px;
   }
 }
 
