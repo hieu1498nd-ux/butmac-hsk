@@ -1,54 +1,66 @@
 {
-  "source": "HSK 2.0 Standard Curriculum (5,000 words)",
+  "source": "HSK 3.0 《新HSK教程 1–4》 (Cấp 1–4) & HSK 2.0 Chuẩn (Cấp 5–6)",
   "attribution": {
-    "vocabulary": "drkameleon/complete-hsk-vocabulary (MIT) & CC-CEDICT (CC BY-SA 4.0)",
-    "hanviet": "ph0ngp/hanviet-pinyin-wordlist (MIT)",
-    "lessons": "HSK Standard Course 1-6 chapter index"
+    "hsk30Textbooks": "《新HSK教程 1–4》 (HSK 3.0 Textbook & Workbook Series)",
+    "vocabulary": "drkameleon/complete-hsk-vocabulary (MIT · HSK 3.0 & 2.0) & CC-CEDICT (CC BY-SA 4.0)",
+    "hanviet": "ph0ngp/hanviet-pinyin-wordlist (MIT)"
   },
-  "generatedAt": "2026-12-03T16:29:32.072Z",
+  "generatedAt": "2026-12-04T06:24:31.123Z",
   "levels": {
     "1": {
-      "count": 150,
+      "standard": "HSK 3.0",
+      "book": "《新HSK教程 1》",
+      "count": 506,
       "lessons": 15,
-      "withVietnameseMeaning": 148,
-      "withHanViet": 150,
-      "sizeKb": 36
+      "withVietnameseMeaning": 475,
+      "withHanViet": 506,
+      "sizeKb": 131
     },
     "2": {
-      "count": 147,
+      "standard": "HSK 3.0",
+      "book": "《新HSK教程 2》",
+      "count": 750,
       "lessons": 15,
-      "withVietnameseMeaning": 134,
-      "withHanViet": 146,
-      "sizeKb": 36
+      "withVietnameseMeaning": 144,
+      "withHanViet": 750,
+      "sizeKb": 185
     },
     "3": {
-      "count": 298,
-      "lessons": 20,
-      "withVietnameseMeaning": 22,
-      "withHanViet": 298,
-      "sizeKb": 70
+      "standard": "HSK 3.0",
+      "book": "《新HSK教程 3》",
+      "count": 953,
+      "lessons": 18,
+      "withVietnameseMeaning": 97,
+      "withHanViet": 953,
+      "sizeKb": 239
     },
     "4": {
-      "count": 598,
+      "standard": "HSK 3.0",
+      "book": "《新HSK教程 4上 & 4下》",
+      "count": 972,
       "lessons": 20,
-      "withVietnameseMeaning": 23,
-      "withHanViet": 597,
-      "sizeKb": 137
+      "withVietnameseMeaning": 55,
+      "withHanViet": 972,
+      "sizeKb": 237
     },
     "5": {
+      "standard": "HSK 2.0",
+      "book": "HSK Standard Course 5",
       "count": 1298,
       "lessons": 36,
-      "withVietnameseMeaning": 15,
-      "withHanViet": 1297,
-      "sizeKb": 291
+      "withVietnameseMeaning": 33,
+      "withHanViet": 1298,
+      "sizeKb": 319
     },
     "6": {
+      "standard": "HSK 2.0",
+      "book": "HSK Standard Course 6",
       "count": 2500,
       "lessons": 40,
-      "withVietnameseMeaning": 7,
+      "withVietnameseMeaning": 8,
       "withHanViet": 2500,
-      "sizeKb": 561
+      "sizeKb": 613
     }
   },
-  "totalWords": 4991
+  "totalWords": 6979
 }

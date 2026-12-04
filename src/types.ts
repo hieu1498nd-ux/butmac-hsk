@@ -1,5 +1,9 @@
 export type HskLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
+export type CurriculumStandard = 'HSK 3.0' | 'HSK 2.0';
+
+export type StudyModuleId = 'vocab' | 'grammar' | 'reading' | 'writing' | 'speaking' | 'mock';
+
 export type AppTab =
   | 'overview'
   | 'vocab'
@@ -11,13 +15,26 @@ export type AppTab =
   | 'progress'
   | 'ranking'
   | 'analytics'
+  | 'admin'
   | 'auth'
   | 'privacy';
 
 export type MasteryState = 'new' | 'learning' | 'mastered';
 
+export type UserRole = 'admin' | 'learner';
+
+export interface ModuleGoal {
+  targetScore: number; // e.g., 160 / 200 or 240 / 300
+  totalScore: number; // 200 or 300
+  durationDays: number; // e.g., 30, 60, 90 days
+  dailyMinutes: number; // e.g., 30, 45, 60, 90 mins/day
+  confirmedAt: string;
+}
+
 export interface LevelMeta {
   level: HskLevel;
+  standard: CurriculumStandard;
+  textbookName: string;
   title: string;
   cefr: string;
   officialWordTarget: number;
@@ -42,6 +59,7 @@ export interface VocabItem {
   hanViet: string;
   meaningVi: string;
   meaningEn: string;
+  standard?: CurriculumStandard;
   classifiers?: string[];
   exampleZh?: string;
   examplePy?: string;
@@ -51,6 +69,7 @@ export interface VocabItem {
 export interface GrammarPoint {
   id: string;
   level: HskLevel;
+  lessonRef?: string;
   pattern: string;
   title: string;
   explanation: string;
@@ -73,6 +92,7 @@ export interface ReadingSentence {
 export interface ReadingPassage {
   id: string;
   level: HskLevel;
+  lessonRef?: string;
   titleZh: string;
   titlePy: string;
   titleVi: string;
@@ -94,6 +114,7 @@ export type WritingKind = 'order' | 'sentence' | 'paragraph' | 'summary';
 export interface WritingPrompt {
   id: string;
   level: HskLevel;
+  lessonRef?: string;
   kind: WritingKind;
   title: string;
   instruction: string;
@@ -111,7 +132,8 @@ export interface WritingPrompt {
 export interface SpeakingPrompt {
   id: string;
   level: HskLevel;
-  kind: 'repeat' | 'read-aloud' | 'answer';
+  lessonRef?: string;
+  kind: 'repeat' | 'read-aloud' | 'answer' | 'listening-dialogue';
   title: string;
   instruction: string;
   audioZh: string;
@@ -140,7 +162,10 @@ export interface MockQuestion {
 export interface MockExam {
   id: string;
   level: HskLevel;
+  standard: CurriculumStandard;
+  examNumber: number;
   title: string;
+  description?: string;
   durationMinutes: number;
   questions: MockQuestion[];
 }
@@ -161,6 +186,7 @@ export interface SavedWriting {
 export interface SavedMockAttempt {
   id: string;
   examId: string;
+  standard?: CurriculumStandard;
   level: HskLevel;
   title: string;
   objectiveCorrect: number;
@@ -181,10 +207,15 @@ export interface UserAccount {
   uid: string;
   email: string;
   displayName: string;
+  role: UserRole;
   provider: AuthProviderKind;
   passwordHash?: string;
   privacyConsentVersion: string;
   privacyConsentAt: string;
+  termsAcceptedVersion?: string;
+  dataProcessingAccepted?: boolean;
+  ageConfirmed?: boolean;
+  marketingOptIn?: boolean;
   createdAt: string;
   lastLoginAt: string;
   status: 'active' | 'suspended';
@@ -209,6 +240,11 @@ export type ActivityAction =
   | 'logout'
   | 'consent_accepted'
   | 'status_changed'
+  | 'role_changed'
+  | 'account_deleted'
+  | 'data_exported'
+  | 'goal_set'
+  | 'admin_action'
   | 'grammar_done'
   | 'reading_done'
   | 'writing_saved'
@@ -242,6 +278,7 @@ export interface LeaderboardEntry {
 export interface StudyStore {
   examDate: string;
   examLevel: HskLevel;
+  moduleGoals: Record<string, ModuleGoal>; // key: `${level}:${module}`
   dailyChecks: Record<string, string[]>; // key: "YYYY-MM-DD:lv" -> task ids
   vocabMastery: Record<string, MasteryState>;
   grammarDone: Record<string, boolean>;

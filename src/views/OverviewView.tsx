@@ -175,7 +175,7 @@ export function OverviewView({
 
         <dl className="spec-grid">
           <div>
-            <dt>Từ vựng HSK 2.0 đã thuộc</dt>
+            <dt>Từ vựng {meta.standard} đã thuộc</dt>
             <dd>
               {masteredCount}/{totalVocabInDb.toLocaleString('vi-VN')} từ ({lessonCount} bài)
             </dd>

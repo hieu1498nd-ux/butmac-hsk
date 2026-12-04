@@ -1003,6 +1003,152 @@ a:hover {
   background: var(--seal-bg);
 }
 
+.btn-lg {
+  padding: 12px 20px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Goal Gate Active Banner & Study Plan Phase Cards */
+.goal-active-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-left: 4px solid var(--jade);
+  border-radius: var(--radius-md);
+  font-size: 0.92rem;
+}
+
+.plan-phase-card {
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--seal);
+  border-radius: var(--radius-sm);
+}
+
+/* Prominent Listening & Speaking Spotlight Card */
+.speaking-spotlight {
+  background: var(--surface);
+  border: 2px solid var(--seal);
+  border-left: 6px solid var(--seal);
+  border-radius: var(--radius-md);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 6px 20px rgba(163, 38, 29, 0.08);
+}
+
+.speaking-spotlight-zh {
+  margin: 4px 0 0;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+}
+
+.speaking-spotlight.size-md .speaking-spotlight-zh {
+  font-size: clamp(1.55rem, 2.5vw, 1.95rem);
+}
+
+.speaking-spotlight.size-lg .speaking-spotlight-zh {
+  font-size: clamp(1.95rem, 3.4vw, 2.55rem);
+}
+
+.speaking-spotlight.size-xl .speaking-spotlight-zh {
+  font-size: clamp(2.35rem, 4.4vw, 3.1rem);
+}
+
+.speaking-spotlight-py {
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.speaking-spotlight.size-md .speaking-spotlight-py {
+  font-size: 1.05rem;
+}
+
+.speaking-spotlight.size-lg .speaking-spotlight-py {
+  font-size: 1.25rem;
+}
+
+.speaking-spotlight.size-xl .speaking-spotlight-py {
+  font-size: 1.45rem;
+}
+
+.speaking-spotlight-vi {
+  margin: 0;
+  font-size: 1.06rem;
+  color: var(--ink-muted);
+  padding: 8px 12px;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--ochre);
+}
+
+.speaking-ref-box {
+  padding: 14px 16px;
+  background: var(--surface-alt);
+  border: 1px solid var(--rule-strong);
+  border-left: 4px solid var(--jade);
+  border-radius: var(--radius-sm);
+}
+
+.speaking-ref-zh {
+  font-size: clamp(1.35rem, 2.2vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1.65;
+}
+
+/* Mock Exam Picker Cards */
+.exam-picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  text-align: left;
+  background: var(--bg);
+  border: 1.5px solid var(--rule-strong);
+  border-radius: var(--radius-md);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.exam-picker-card:hover {
+  background: var(--surface-alt);
+}
+
+.exam-picker-card.is-selected {
+  border-color: var(--seal);
+  background: var(--seal-bg);
+}
+
+/* Cookie & Storage Consent Banner (Vietnam Law 91/2025/QH15) */
+.cookie-banner {
+  position: sticky;
+  bottom: 0;
+  z-index: 35;
+  background: var(--surface);
+  border-top: 2px solid var(--seal);
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.12);
+}
+
+.cookie-banner-inner {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 12px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .split-2,

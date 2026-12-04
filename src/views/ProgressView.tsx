@@ -51,9 +51,11 @@ export function ProgressView({
     <div className="stack-lg">
       <div className="page-head">
         <div>
-          <h1>Tiến độ học tập HSK 2.0 (HSK 1–6 · {HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ)</h1>
+          <h1>
+            Tiến độ học tập HSK 3.0 (1–4) &amp; HSK 2.0 (5–6) · {HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ
+          </h1>
           <p className="page-meta">
-            Toàn bộ dữ liệu tiến độ được lưu cục bộ trên trình duyệt của bạn. Không thu thập tài khoản hay dữ liệu đám mây.
+            Toàn bộ dữ liệu tiến độ được lưu riêng theo tài khoản hoặc trình duyệt cục bộ. Bạn có toàn quyền xuất JSON sao lưu hoặc xóa bất cứ lúc nào.
           </p>
         </div>
         <div className="row">

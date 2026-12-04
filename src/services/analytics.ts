@@ -188,7 +188,11 @@ export function computeStudyScore(store: StudyStore, levelFilter?: HskLevel) {
   const vocabMastered = Object.entries(store.vocabMastery).filter(([id, state]) => {
     if (state !== 'mastered') return false;
     if (!levelFilter) return true;
-    return id.startsWith(`hsk2-${levelFilter}-`) || id.startsWith(`v${levelFilter}-`);
+    return (
+      id.startsWith(`hsk3-${levelFilter}-`) ||
+      id.startsWith(`hsk2-${levelFilter}-`) ||
+      id.startsWith(`v${levelFilter}-`)
+    );
   }).length;
 
   const grammarDone = Object.entries(store.grammarDone).filter(([id, done]) => {

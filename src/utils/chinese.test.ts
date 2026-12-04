@@ -2,8 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HSK2_LEVEL_COUNTS, HSK2_TOTAL_WORDS } from '../data/vocabLoader';
-import { validateRegistrationInput } from '../services/auth';
+import { getMockExams, MOCK_EXAMS } from '../data/mocks';
+import { GRAMMAR_BANK } from '../data/grammar';
+import { READING_PASSAGES } from '../data/reading';
+import { WRITING_PROMPTS } from '../data/writing';
+import { SPEAKING_PROMPTS } from '../data/speaking';
+import { DEFAULT_ADMIN_EMAIL, evaluatePasswordStrength, validateRegistrationInput } from '../services/auth';
 import { aggregateTraffic, computeStudyScore, toDayBucket, toMonthBucket, toWeekBucket } from '../services/analytics';
+import { generateStudyPlan } from './studyPlan';
 import { defaultStore } from './storage';
 import {
   autoFormatComposition,
@@ -69,7 +75,7 @@ describe('chinese study utilities', () => {
     expect(res.percent).toBe(69);
   });
 
-  it('ships complete valid HSK 2.0 per-level JSON datasets matching manifest counts', () => {
+  it('ships complete valid HSK 3.0 (1–4) and HSK 2.0 (5–6) JSON datasets matching manifest counts', () => {
     let total = 0;
     for (const lv of [1, 2, 3, 4, 5, 6] as const) {
       const filePath = path.resolve(process.cwd(), 'public', 'data', `hsk-${lv}.json`);
@@ -78,32 +84,109 @@ describe('chinese study utilities', () => {
         hanzi: string;
         pinyin: string;
         lesson: number;
+        standard?: string;
       }>;
       expect(list.length).toBe(HSK2_LEVEL_COUNTS[lv]);
       expect(list[0].hanzi.length).toBeGreaterThan(0);
       expect(list[0].pinyin.length).toBeGreaterThan(0);
       expect(list[0].lesson).toBeGreaterThan(0);
+      if (lv <= 4) {
+        expect(list[0].standard).toBe('HSK 3.0');
+      } else {
+        expect(list[0].standard).toBe('HSK 2.0');
+      }
       total += list.length;
     }
     expect(total).toBe(HSK2_TOTAL_WORDS);
+
+    // Verify fixed polyphonic readings in HSK 1 (3.0)
+    const hsk1 = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'public', 'data', 'hsk-1.json'), 'utf8')
+    ) as Array<{ hanzi: string; pinyin: string }>;
+    expect(hsk1.find((w) => w.hanzi === '读')?.pinyin).toBe('dú');
+    expect(hsk1.find((w) => w.hanzi === '听')?.pinyin).toBe('tīng');
+    expect(hsk1.find((w) => w.hanzi === '看')?.pinyin).toBe('kàn');
   });
 
-  it('blocks account registration until privacy policy consent is explicitly accepted', () => {
-    const blocked = validateRegistrationInput({
+  it('provides at least 2 HSK 2.0 and 2 HSK 3.0 mock exams for every level 1–6', () => {
+    expect(MOCK_EXAMS.length).toBeGreaterThanOrEqual(24);
+    for (const lv of [1, 2, 3, 4, 5, 6] as const) {
+      expect(getMockExams(lv, 'HSK 2.0').length).toBeGreaterThanOrEqual(2);
+      expect(getMockExams(lv, 'HSK 3.0').length).toBeGreaterThanOrEqual(2);
+      expect(GRAMMAR_BANK.filter((g) => g.level === lv).length).toBeGreaterThanOrEqual(5);
+      expect(READING_PASSAGES.filter((r) => r.level === lv).length).toBeGreaterThanOrEqual(4);
+      expect(WRITING_PROMPTS.filter((w) => w.level === lv).length).toBeGreaterThanOrEqual(4);
+      expect(SPEAKING_PROMPTS.filter((s) => s.level === lv).length).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('generates structured 3-phase study plans for goal setup gate', () => {
+    const plan = generateStudyPlan(4, 'vocab', 250, 60, 45);
+    expect(plan.phases).toHaveLength(3);
+    expect(plan.dailyQuota.length).toBeGreaterThan(10);
+    expect(plan.headline).toContain('HSK 4');
+    expect(plan.headline).toContain('250/300');
+  });
+
+  it('enforces Vietnam legal consent, age confirmation, and password complexity on registration', () => {
+    const blockedPrivacy = validateRegistrationInput({
       displayName: 'Minh Anh',
       email: 'minh@example.com',
-      password: 'secret123',
+      password: 'Secret123',
+      confirmPassword: 'Secret123',
       consentAccepted: false,
+      termsAccepted: true,
+      ageConfirmed: true,
     });
-    expect(blocked).toContain('Chính sách bảo mật');
+    expect(blockedPrivacy).toContain('Chính sách bảo vệ dữ liệu cá nhân');
+
+    const blockedTerms = validateRegistrationInput({
+      displayName: 'Minh Anh',
+      email: 'minh@example.com',
+      password: 'Secret123',
+      confirmPassword: 'Secret123',
+      consentAccepted: true,
+      termsAccepted: false,
+      ageConfirmed: true,
+    });
+    expect(blockedTerms).toContain('Điều khoản sử dụng');
+
+    const blockedAge = validateRegistrationInput({
+      displayName: 'Minh Anh',
+      email: 'minh@example.com',
+      password: 'Secret123',
+      confirmPassword: 'Secret123',
+      consentAccepted: true,
+      termsAccepted: true,
+      ageConfirmed: false,
+    });
+    expect(blockedAge).toContain('16 tuổi');
+
+    const weakPw = evaluatePasswordStrength('123456');
+    expect(weakPw.meetsPolicy).toBe(false);
 
     const ok = validateRegistrationInput({
       displayName: 'Minh Anh',
       email: 'minh@example.com',
-      password: 'secret123',
+      password: 'Secret123',
+      confirmPassword: 'Secret123',
       consentAccepted: true,
+      termsAccepted: true,
+      ageConfirmed: true,
     });
     expect(ok).toBeNull();
+    expect(DEFAULT_ADMIN_EMAIL).toBe('admin@butmachsk.io');
+  });
+
+  it('configures custom domain butmacHSK.io without GitHub username in web links', () => {
+    const cname = fs.readFileSync(path.resolve(process.cwd(), 'public', 'CNAME'), 'utf8').trim();
+    expect(cname).toBe('butmachsk.io');
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+    expect(html).toContain('https://butmachsk.io/');
+    expect(html).not.toContain('hieu1498nd-ux');
+    const readme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
+    expect(readme).toContain('butmacHSK.io');
+    expect(readme).not.toContain('hieu1498nd-ux.github.io');
   });
 
   it('aggregates daily, weekly, and monthly traffic buckets accurately', () => {

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { MOCK_EXAMS } from '../data/mocks';
-import type { AppTab, HskLevel, SavedMockAttempt } from '../types';
+import { useEffect, useMemo, useState } from 'react';
+import { getMockExams, MOCK_EXAMS } from '../data/mocks';
+import type { AppTab, CurriculumStandard, HskLevel, SavedMockAttempt } from '../types';
 import { countHanzi } from '../utils/chinese';
 import { VolumeIcon } from '../components/Icons';
 import { speakZh, stopSpeaking } from '../utils/speech';
@@ -24,7 +24,13 @@ export function MockExamView({
   onSaveAttempt,
   onNavigate,
 }: MockExamViewProps) {
-  const exam = MOCK_EXAMS.find((m) => m.level === level) ?? MOCK_EXAMS[0];
+  const [standard, setStandard] = useState<CurriculumStandard>('HSK 3.0');
+  const levelExams = useMemo(() => getMockExams(level, standard), [level, standard]);
+  const [selectedExamId, setSelectedExamId] = useState<string>(levelExams[0]?.id ?? MOCK_EXAMS[0].id);
+
+  const exam =
+    levelExams.find((m) => m.id === selectedExamId) ?? levelExams[0] ?? MOCK_EXAMS[0];
+
   const [started, setStarted] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -32,7 +38,12 @@ export function MockExamView({
   const [writingAnswers, setWritingAnswers] = useState<Record<string, string>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [secondsLeft, setSecondsLeft] = useState(exam.durationMinutes * 60);
-  const [fontScale, setFontScale] = useState<1 | 1.15 | 1.3>(1);
+  const [fontScale, setFontScale] = useState<1 | 1.15 | 1.3>(1.15);
+
+  useEffect(() => {
+    const first = getMockExams(level, standard)[0];
+    if (first) setSelectedExamId(first.id);
+  }, [level, standard]);
 
   useEffect(() => {
     stopSpeaking();
@@ -94,6 +105,8 @@ export function MockExamView({
   const writingPct = Math.min(100, Math.round((writingChars / writingMinChars) * 100));
 
   const levelAttempts = previousAttempts.filter((a) => a.level === level);
+  const hsk3Count = getMockExams(level, 'HSK 3.0').length;
+  const hsk2Count = getMockExams(level, 'HSK 2.0').length;
 
   const handleSubmit = () => {
     stopSpeaking();
@@ -101,6 +114,7 @@ export function MockExamView({
     onSaveAttempt({
       id: `mock-${Date.now()}`,
       examId: exam.id,
+      standard: exam.standard,
       level: exam.level,
       title: exam.title,
       objectiveCorrect,
@@ -123,13 +137,14 @@ export function MockExamView({
     <div className="stack-lg">
       <div className="page-head">
         <div>
-          <h1>Phòng thi thử trên máy — HSK {level}</h1>
+          <h1>Phòng thi thử trên máy — HSK {level} (HSK 3.0 &amp; HSK 2.0)</h1>
           <p className="page-meta">
-            Bố cục 3 cột chuẩn thi máy kèm thanh theo dõi tiến trình làm bài trực quan và phân tích kỹ năng Nghe · Đọc · Viết.
+            Mỗi trình độ có sẵn {hsk3Count} đề chuẩn HSK 3.0 và {hsk2Count} đề chuẩn HSK 2.0 với bố cục 3 cột thi máy, chấm điểm tự động và phân tích kỹ năng.
           </p>
         </div>
         {started && (
           <div className="row">
+            <span className="tag tag-seal">{exam.standard}</span>
             <span className="tag" aria-live="polite">
               Còn lại: {mins}:{secs}
             </span>
@@ -162,58 +177,137 @@ export function MockExamView({
       </div>
 
       {!started ? (
-        <section className="band stack-md">
-          <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{exam.title}</h2>
-          <dl className="spec-grid">
-            <div>
-              <dt>Cấu trúc đề</dt>
-              <dd>
-                Nghe {listeningQs.length} câu · Đọc {readingQs.length} câu · Viết 1 bài
-              </dd>
+        <div className="stack-md">
+          <section className="band stack-md">
+            <div className="row-between">
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+                  Chọn chuẩn thi &amp; Bộ đề HSK {level}
+                </h2>
+                <p className="page-meta" style={{ margin: '2px 0 0' }}>
+                  Chuyển đổi linh hoạt giữa chuẩn mới HSK 3.0 (《新HSK教程》) và chuẩn HSK 2.0 truyền thống.
+                </p>
+              </div>
+              <div className="row" role="tablist" aria-label="Chọn chuẩn đề thi HSK">
+                {(['HSK 3.0', 'HSK 2.0'] as const).map((std) => (
+                  <button
+                    key={std}
+                    type="button"
+                    role="tab"
+                    aria-selected={standard === std}
+                    className={`btn btn-sm ${standard === std ? 'btn-primary' : ''}`}
+                    onClick={() => setStandard(std)}
+                  >
+                    Chuẩn {std} ({getMockExams(level, std).length} đề)
+                  </button>
+                ))}
+              </div>
             </div>
-            <div>
-              <dt>Thời gian làm bài</dt>
-              <dd>{exam.durationMinutes} phút</dd>
+
+            <div className="split-equal">
+              {levelExams.map((item) => {
+                const isSelected = item.id === exam.id;
+                const lCount = item.questions.filter((q) => q.section === 'listening').length;
+                const rCount = item.questions.filter((q) => q.section === 'reading').length;
+                const wCount = item.questions.filter((q) => q.section === 'writing').length;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`exam-picker-card ${isSelected ? 'is-selected' : ''}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedExamId(item.id)}
+                  >
+                    <div className="row-between">
+                      <span className={`tag ${item.standard === 'HSK 3.0' ? 'tag-seal' : 'tag-slate'}`}>
+                        {item.standard} · Đề số {item.examNumber}
+                      </span>
+                      <span className="page-meta" style={{ margin: 0 }}>
+                        {item.durationMinutes} phút
+                      </span>
+                    </div>
+                    <strong style={{ fontSize: '1rem', textAlign: 'left' }}>{item.title}</strong>
+                    {item.description && (
+                      <span className="page-meta" style={{ margin: 0, textAlign: 'left' }}>
+                        {item.description}
+                      </span>
+                    )}
+                    <span className="page-meta" style={{ margin: 0, textAlign: 'left' }}>
+                      Nghe {lCount} câu · Đọc {rCount} câu · Viết {wCount} bài
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <dt>Lịch sử cấp HSK {level}</dt>
-              <dd>
-                {levelAttempts.length > 0
-                  ? `${levelAttempts.length} lượt (mới nhất ${levelAttempts[0].scorePercent}%)`
-                  : 'Chưa có lượt thi nào'}
-              </dd>
+          </section>
+
+          <section className="band stack-md">
+            <div className="row-between">
+              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{exam.title}</h2>
+              <span className="tag tag-jade">{exam.standard}</span>
             </div>
-          </dl>
-          <div className="row">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setStarted(true);
-                setSubmitted(false);
-                setCurrentIdx(0);
-              }}
-            >
-              Bắt đầu làm đề HSK {level}
-            </button>
-            {previousAttempts.length > 0 && (
-              <button type="button" className="btn" onClick={() => onNavigate('ranking')}>
-                Xem biểu đồ quá trình thi thử
+            <dl className="spec-grid">
+              <div>
+                <dt>Cấu trúc đề đang chọn</dt>
+                <dd>
+                  Nghe {listeningQs.length} câu · Đọc {readingQs.length} câu · Viết 1 bài
+                </dd>
+              </div>
+              <div>
+                <dt>Thời gian làm bài</dt>
+                <dd>{exam.durationMinutes} phút</dd>
+              </div>
+              <div>
+                <dt>Lịch sử cấp HSK {level}</dt>
+                <dd>
+                  {levelAttempts.length > 0
+                    ? `${levelAttempts.length} lượt (mới nhất ${levelAttempts[0].scorePercent}%)`
+                    : 'Chưa có lượt thi nào'}
+                </dd>
+              </div>
+            </dl>
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setStarted(true);
+                  setSubmitted(false);
+                  setCurrentIdx(0);
+                }}
+              >
+                Bắt đầu làm đề ({exam.standard} · Đề {exam.examNumber})
               </button>
-            )}
-          </div>
-        </section>
+              {previousAttempts.length > 0 && (
+                <button type="button" className="btn" onClick={() => onNavigate('ranking')}>
+                  Xem biểu đồ quá trình thi thử
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
       ) : (
         <div className="stack-md">
-          {/* Visual live exam progress bar */}
           <section className="band stack-sm" aria-label="Tiến trình làm bài thi thử">
             <div className="row-between">
               <strong>
-                Tiến trình làm bài: {answeredTotal}/{exam.questions.length} câu ({completionPct}%)
+                {exam.title} — Tiến trình: {answeredTotal}/{exam.questions.length} câu ({completionPct}%)
               </strong>
-              <span className="page-meta" style={{ margin: 0 }}>
-                Đánh dấu xem lại: {flaggedCount} câu · Đang ở phần {SECTION_LABEL[currentQ.section]}
-              </span>
+              <div className="row">
+                <span className="page-meta" style={{ margin: 0 }}>
+                  Đánh dấu xem lại: {flaggedCount} câu · Phần {SECTION_LABEL[currentQ.section]}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    stopSpeaking();
+                    setStarted(false);
+                  }}
+                >
+                  Đổi đề khác
+                </button>
+              </div>
             </div>
             <div className="meter-track">
               <div className="meter-fill" style={{ width: `${completionPct}%` }} />
@@ -314,23 +408,40 @@ export function MockExamView({
               </div>
 
               {currentQ.audioZh && (
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => speakZh(currentQ.audioZh ?? '', 0.92)}
-                  >
-                    <VolumeIcon size={15} /> Nghe đoạn băng câu {currentIdx + 1}
-                  </button>
+                <div className="stack-sm">
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => speakZh(currentQ.audioZh ?? '', 0.9)}
+                    >
+                      <VolumeIcon size={16} /> Nghe đoạn băng câu {currentIdx + 1}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => speakZh(currentQ.audioZh ?? '', 0.72)}
+                    >
+                      Nghe chậm (0.72x)
+                    </button>
+                  </div>
                   {submitted && (
-                    <span className="zh" style={{ fontSize: '0.95rem', color: 'var(--ink-muted)' }}>
-                      Nội dung băng: {currentQ.audioZh}
-                    </span>
+                    <div className="speaking-ref-box">
+                      <div className="page-meta" style={{ margin: '0 0 4px' }}>
+                        Nội dung băng nghe:
+                      </div>
+                      <div className="zh" style={{ fontSize: '1.35rem', fontWeight: 600 }}>
+                        {currentQ.audioZh}
+                      </div>
+                    </div>
                   )}
                 </div>
               )}
 
-              <div className="zh" style={{ fontSize: `${1.12 * fontScale}rem`, whiteSpace: 'pre-line' }}>
+              <div
+                className="zh"
+                style={{ fontSize: `${1.28 * fontScale}rem`, fontWeight: 600, whiteSpace: 'pre-line' }}
+              >
                 {currentQ.promptZh}
               </div>
 
@@ -416,7 +527,7 @@ export function MockExamView({
               <div>
                 <strong style={{ fontSize: '0.95rem' }}>Phiếu trả lời (答题卡)</strong>
                 <p className="page-meta" style={{ margin: '2px 0 0' }}>
-                  HSK {level} · Chế độ thi máy
+                  {exam.standard} · HSK {level} · Đề {exam.examNumber}
                 </p>
               </div>
 
@@ -465,7 +576,7 @@ export function MockExamView({
                       setSecondsLeft(exam.durationMinutes * 60);
                     }}
                   >
-                    Làm lại đề HSK {level}
+                    Làm lại đề này
                   </button>
                 )}
               </div>

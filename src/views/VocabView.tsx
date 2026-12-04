@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { HSK2_LESSON_COUNTS, useLevelVocab } from '../data/vocabLoader';
+import {
+  CURRICULUM_STANDARD_BY_LEVEL,
+  HSK2_LESSON_COUNTS,
+  HSK30_LESSON_TITLES,
+  LEVEL_TEXTBOOK_NAMES,
+  useLevelVocab,
+} from '../data/vocabLoader';
 import type { HskLevel, MasteryState, StudyStore, VocabItem } from '../types';
 import { foldText } from '../utils/chinese';
 import { TonePinyin } from '../components/TonePinyin';
@@ -35,6 +41,9 @@ export function VocabView({ level, store, showPinyin, onSetMastery }: VocabViewP
   const [speechNotice, setSpeechNotice] = useState('');
 
   const lessonCount = HSK2_LESSON_COUNTS[level];
+  const standard = CURRICULUM_STANDARD_BY_LEVEL[level];
+  const textbookName = LEVEL_TEXTBOOK_NAMES[level];
+  const lessonTitles = HSK30_LESSON_TITLES[level];
 
   const filtered = useMemo(() => {
     const q = foldText(localQuery);
@@ -119,9 +128,15 @@ export function VocabView({ level, store, showPinyin, onSetMastery }: VocabViewP
     <div className="stack-lg">
       <div className="page-head">
         <div>
-          <h1>Từ vựng Giáo trình chuẩn HSK 2.0 — Cấp {level}</h1>
+          <div className="row" style={{ marginBottom: 4 }}>
+            <span className={`tag ${standard === 'HSK 3.0' ? 'tag-seal' : 'tag-slate'}`}>
+              {standard}
+            </span>
+            <span className="tag">{textbookName}</span>
+          </div>
+          <h1>Từ vựng {standard} — Cấp {level}</h1>
           <p className="page-meta">
-            Đủ bộ chuẩn HSK {level} ({levelWords.length || '…'} từ · {lessonCount} bài), kèm âm Hán-Việt theo phiên âm, bộ thủ và đọc tiếng phổ thông. Đã thuộc{' '}
+            Đủ bộ chuẩn {standard} HSK {level} ({levelWords.length || '…'} từ · {lessonCount} bài), kèm âm Hán-Việt theo phiên âm, bộ thủ và đọc tiếng phổ thông. Đã thuộc{' '}
             <strong>{masteredCount}</strong>/{levelWords.length || '…'} từ.
           </p>
         </div>
@@ -161,6 +176,7 @@ export function VocabView({ level, store, showPinyin, onSetMastery }: VocabViewP
               {Array.from({ length: lessonCount }, (_, i) => i + 1).map((num) => (
                 <option key={num} value={num}>
                   Bài {num}
+                  {lessonTitles?.[num] ? ` — ${lessonTitles[num]}` : ''}
                 </option>
               ))}
             </select>

@@ -10,6 +10,7 @@ export function defaultStore(): StudyStore {
   return {
     examDate: '',
     examLevel: 1,
+    moduleGoals: {},
     dailyChecks: {},
     vocabMastery: {},
     grammarDone: {},

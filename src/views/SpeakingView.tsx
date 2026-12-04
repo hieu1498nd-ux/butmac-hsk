@@ -19,6 +19,13 @@ interface SpeakingViewProps {
   onRecordSpeakingScore: (promptId: string, accuracy: number) => void;
 }
 
+const KIND_LABELS: Record<string, string> = {
+  repeat: 'Nghe & Nhắc lại',
+  'read-aloud': 'Đọc to diễn cảm',
+  answer: 'Nghe hỏi & Trả lời',
+  'listening-dialogue': 'Nghe hội thoại HSK 3.0',
+};
+
 export function SpeakingView({
   level,
   store,
@@ -27,7 +34,8 @@ export function SpeakingView({
 }: SpeakingViewProps) {
   const prompts = SPEAKING_PROMPTS.filter((p) => p.level === level);
   const [selectedId, setSelectedId] = useState(prompts[0]?.id ?? '');
-  const [rate, setRate] = useState(0.95);
+  const [rate, setRate] = useState(0.9);
+  const [textSize, setTextSize] = useState<'md' | 'lg' | 'xl'>('lg');
   const [recording, setRecording] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [speechError, setSpeechError] = useState('');
@@ -93,14 +101,36 @@ export function SpeakingView({
     <div className="stack-lg">
       <div className="page-head">
         <div>
-          <h1>Nghe &amp; Nói chuẩn HSKK — Cấp độ HSK {level}</h1>
+          <h1>Nghe &amp; Nói chuẩn HSK / HSKK — Cấp độ HSK {level}</h1>
           <p className="page-meta">
-            Nghe câu mẫu bằng giọng đọc tiếng Trung phổ thông, thu âm bằng micro trình duyệt và so khớp độ chính xác theo từng chữ Hán.
+            Câu đọc hiển thị cỡ chữ lớn, nổi bật kèm phiên âm màu thanh điệu giúp bạn dễ nhìn, dễ đọc to và luyện phát âm chính xác.
           </p>
+        </div>
+        <div className="row" role="group" aria-label="Điều chỉnh cỡ chữ câu đọc">
+          <span className="page-meta" style={{ margin: 0 }}>
+            Cỡ chữ câu đọc:
+          </span>
+          {(
+            [
+              { id: 'md', label: 'Vừa' },
+              { id: 'lg', label: 'To' },
+              { id: 'xl', label: 'Rất to' },
+            ] as const
+          ).map((sz) => (
+            <button
+              key={sz.id}
+              type="button"
+              className={`btn btn-sm ${textSize === sz.id ? 'btn-primary' : ''}`}
+              aria-pressed={textSize === sz.id}
+              onClick={() => setTextSize(sz.id)}
+            >
+              {sz.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="passage-list" role="tablist" aria-label="Chọn bài luyện nói">
+      <div className="passage-list" role="tablist" aria-label="Chọn bài luyện nghe nói">
         {prompts.map((p) => (
           <button
             key={p.id}
@@ -123,69 +153,87 @@ export function SpeakingView({
         ))}
       </div>
 
+      {/* Prominent full-width reading & listening spotlight card */}
+      <section
+        className={`speaking-spotlight size-${textSize}`}
+        aria-label="Khung câu đọc nổi bật"
+      >
+        <div className="row-between">
+          <div className="row">
+            <span className="tag tag-seal">{KIND_LABELS[prompt.kind] ?? 'Luyện Nghe & Nói'}</span>
+            {prompt.lessonRef && <span className="tag tag-slate">{prompt.lessonRef}</span>}
+          </div>
+          <span className="tag">
+            Chuẩn bị {prompt.prepSeconds}s · Nói {prompt.speakSeconds}s
+          </span>
+        </div>
+
+        <p className="speaking-spotlight-zh zh">{prompt.audioZh}</p>
+
+        {showPinyin && (
+          <div className="speaking-spotlight-py">
+            <TonePinyin text={prompt.audioPy} />
+          </div>
+        )}
+
+        <p className="speaking-spotlight-vi">{prompt.promptVi}</p>
+
+        <div className="row" style={{ paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!canSpeakZh()}
+            onClick={() => speakZh(prompt.audioZh, rate)}
+          >
+            <VolumeIcon size={17} /> Nghe câu đọc mẫu
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!canSpeakZh()}
+            onClick={() => speakZh(prompt.audioZh, 0.72)}
+          >
+            <VolumeIcon size={16} /> Nghe chậm (0.72x)
+          </button>
+          <label htmlFor="speak-rate" className="sr-only">
+            Tốc độ đọc mẫu
+          </label>
+          <select
+            id="speak-rate"
+            className="select"
+            value={rate}
+            onChange={(e) => setRate(Number(e.target.value))}
+          >
+            <option value={0.75}>0.75x chậm</option>
+            <option value={0.9}>0.9x rõ ràng</option>
+            <option value={1.0}>1.0x chuẩn thi</option>
+            <option value={1.12}>1.12x nhanh</option>
+          </select>
+          <button
+            type="button"
+            className={`btn ${recording ? 'btn-primary' : 'btn-jade'}`}
+            onClick={toggleRecording}
+          >
+            <MicIcon size={17} /> {recording ? 'Dừng thu âm' : 'Bắt đầu nói (zh-CN)'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={showRef}
+            onClick={() => setShowRef((v) => !v)}
+          >
+            {showRef ? 'Ẩn câu mẫu trả lời' : 'Xem gợi ý trả lời chuẩn'}
+          </button>
+        </div>
+      </section>
+
       <div className="split-2">
         <section className="band stack-md">
-          <div className="row-between">
-            <h2 style={{ margin: 0, fontSize: '1.12rem' }}>{prompt.title}</h2>
-            <span className="tag">
-              Chuẩn bị {prompt.prepSeconds}s · Nói {prompt.speakSeconds}s
-            </span>
-          </div>
-
-          <p className="page-meta" style={{ margin: 0 }}>
-            {prompt.instruction}
-          </p>
-
-          <div className="row">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!canSpeakZh()}
-              onClick={() => speakZh(prompt.audioZh, rate)}
-            >
-              <VolumeIcon size={16} /> Nghe đề bài / câu mẫu
-            </button>
-            <label htmlFor="speak-rate" className="sr-only">
-              Tốc độ đọc mẫu
-            </label>
-            <select
-              id="speak-rate"
-              className="select"
-              value={rate}
-              onChange={(e) => setRate(Number(e.target.value))}
-            >
-              <option value={0.75}>0.75x chậm</option>
-              <option value={0.95}>1.0x chuẩn</option>
-              <option value={1.1}>1.1x nhanh</option>
-            </select>
-          </div>
-
-          <div className="stack-sm" style={{ paddingTop: 10, borderTop: '1px solid var(--rule)' }}>
-            <div className="zh" style={{ fontSize: '1.2rem' }}>
-              {prompt.audioZh}
-            </div>
-            {showPinyin && <TonePinyin text={prompt.audioPy} />}
-            <div className="page-meta" style={{ margin: 0 }}>
-              {prompt.promptVi}
-            </div>
-          </div>
-
-          <div className="row" style={{ paddingTop: 10, borderTop: '1px solid var(--rule)' }}>
-            <button
-              type="button"
-              className={`btn ${recording ? 'btn-primary' : 'btn-jade'}`}
-              onClick={toggleRecording}
-            >
-              <MicIcon size={16} /> {recording ? 'Dừng thu âm' : 'Bắt đầu nói (zh-CN)'}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              aria-pressed={showRef}
-              onClick={() => setShowRef((v) => !v)}
-            >
-              {showRef ? 'Ẩn câu mẫu trả lời' : 'Xem gợi ý trả lời chuẩn'}
-            </button>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{prompt.title}</h2>
+            <p className="page-meta" style={{ marginTop: 4 }}>
+              {prompt.instruction}
+            </p>
           </div>
 
           {!speechApiReady && (
@@ -196,11 +244,13 @@ export function SpeakingView({
           {speechError && <div className="notice notice-err">{speechError}</div>}
 
           <div className="field">
-            <label htmlFor="speaking-transcript">Nội dung nhận diện từ giọng nói (hoặc tự nhập để đối chiếu)</label>
+            <label htmlFor="speaking-transcript">
+              Nội dung nhận diện từ giọng nói (hoặc tự nhập để đối chiếu)
+            </label>
             <textarea
               id="speaking-transcript"
               className="writing-textarea"
-              style={{ minHeight: 110 }}
+              style={{ minHeight: 120, fontSize: '1.25rem' }}
               value={transcript}
               onChange={(e) => {
                 setTranscript(e.target.value);
@@ -216,7 +266,7 @@ export function SpeakingView({
           <section className="band stack-sm">
             <h3 style={{ margin: 0, fontSize: '1.02rem' }}>Đánh giá độ khớp câu mẫu</h3>
             <p className="page-meta" style={{ margin: 0 }}>
-              Chỉ số so khớp đếm số chữ Hán trùng với câu tham khảo (không chấm thanh điệu vật lý nếu không có máy chấm âm thanh chuyên dụng).
+              Chỉ số so khớp đếm số chữ Hán trùng với câu tham khảo để phản hồi tức thì tốc độ và độ đầy đủ ý.
             </p>
             <dl className="spec-grid">
               <div>
@@ -237,21 +287,23 @@ export function SpeakingView({
           </section>
 
           {showRef && (
-            <section className="band stack-sm">
+            <section className="band stack-sm speaking-ref-box">
               <div className="row-between">
-                <h3 style={{ margin: 0, fontSize: '1.02rem' }}>Câu trả lời tham khảo</h3>
+                <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Câu trả lời tham khảo chuẩn</h3>
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-primary"
                   onClick={() => speakZh(prompt.referenceZh, rate)}
                 >
                   <VolumeIcon size={14} /> Nghe mẫu
                 </button>
               </div>
-              <div className="zh" style={{ fontSize: '1.15rem' }}>
-                {prompt.referenceZh}
-              </div>
-              {showPinyin && <TonePinyin text={prompt.referencePy} />}
+              <div className="zh speaking-ref-zh">{prompt.referenceZh}</div>
+              {showPinyin && (
+                <div style={{ fontSize: '1.08rem' }}>
+                  <TonePinyin text={prompt.referencePy} />
+                </div>
+              )}
             </section>
           )}
         </aside>

@@ -68,6 +68,52 @@ export const GRAMMAR_BANK: GrammarPoint[] = [
       explanation: 'Câu dùng đại từ nghi vấn 什么 không đi kèm trợ từ 吗.',
     },
   },
+  {
+    id: 'g1-4',
+    level: 1,
+    lessonRef: 'HSK 3.0 · 《新HSK教程 1》 Bài 6 & 10',
+    pattern: '多少 + (Danh từ) / 真 + Tính từ！',
+    title: 'Hỏi số lượng/số điện thoại với 多少 và cảm thán với 真',
+    explanation: 'Dùng 多少 để hỏi số lượng từ 10 trở lên, giá tiền hoặc số điện thoại (你的手机号是多少？). Dùng 真 + tính từ để khen ngợi tự nhiên (这儿的苹果真便宜！).',
+    examples: [
+      { zh: '你的手机号是多少？', py: 'Nǐ de shǒujīhào shì duōshao?', vi: 'Số điện thoại di động của bạn là bao nhiêu?' },
+      { zh: '这儿的苹果真便宜！', py: 'Zhèr de píngguǒ zhēn piányi!', vi: 'Táo ở đây thật là rẻ!' },
+    ],
+    commonMistake: {
+      wrong: '你的手机号是几？',
+      right: '你的手机号是多少？',
+      note: 'Số điện thoại có nhiều chữ số luôn dùng 多少, không dùng 几.',
+    },
+    quiz: {
+      prompt: 'Chọn câu hỏi số điện thoại chuẩn HSK 3.0 Cấp 1:',
+      options: ['你的手机号是几？', '你的手机号是多少？', '你的手机号多少吗？'],
+      answerIndex: 1,
+      explanation: 'Hỏi số điện thoại dùng 多少 và không thêm 吗.',
+    },
+  },
+  {
+    id: 'g1-5',
+    level: 1,
+    lessonRef: 'HSK 3.0 · 《新HSK教程 1》 Bài 12 & 14',
+    pattern: 'Động từ + 了 + (Số lượng) + Tân ngữ / 没(有) + Động từ',
+    title: 'Trợ từ động thái 了 biểu thị hành động đã xảy ra',
+    explanation: 'Đặt 了 sau động từ khi hành động đã hoàn tất (我看了一个电影). Khi phủ định hành động quá khứ dùng 没(有) + động từ và bỏ 了.',
+    examples: [
+      { zh: '昨天我看了一个中国电影。', py: 'Zuótiān wǒ kàn le yí gè Zhōngguó diànyǐng.', vi: 'Hôm qua tôi đã xem một bộ phim Trung Quốc.' },
+      { zh: '昨天下雪了，我没去超市。', py: 'Zuótiān xiàxuě le, wǒ méi qù chāoshì.', vi: 'Hôm qua tuyết rơi rồi, tôi đã không đi siêu thị.' },
+    ],
+    commonMistake: {
+      wrong: '昨天我没看了一个电影。',
+      right: '昨天我没看电影。',
+      note: 'Trong câu phủ định với 没 không đi kèm trợ từ 了.',
+    },
+    quiz: {
+      prompt: 'Chọn câu phủ định đúng cho “Hôm qua tôi không mua trái cây”:',
+      options: ['昨天我没买了水果。', '昨天我不买水果了。', '昨天我没买水果。'],
+      answerIndex: 2,
+      explanation: 'Phủ định việc đã xảy ra trong quá khứ dùng 没 + động từ, không dùng 了.',
+    },
+  },
 
   // HSK 2
   {
@@ -134,6 +180,52 @@ export const GRAMMAR_BANK: GrammarPoint[] = [
       options: ['我不看过那个电影。', '我没看过那个电影。', '我没看那个电影过。'],
       answerIndex: 1,
       explanation: 'Phủ định trải nghiệm: 没 + Động từ + 过.',
+    },
+  },
+  {
+    id: 'g2-4',
+    level: 2,
+    lessonRef: 'HSK 3.0 · 《新HSK教程 2》 Bài 1',
+    pattern: 'Chủ ngữ + 请 / 让 / 叫 + Tân ngữ + Động từ',
+    title: 'Câu kiêm ngữ với 请, 让, 叫 (Mời / bảo / nhờ ai làm gì)',
+    explanation: 'Tân ngữ của động từ thứ nhất đồng thời là chủ ngữ của động từ thứ hai. 请 mang sắc thái lịch sự/mời, 让/叫 mang sắc thái bảo, cho phép hoặc đề nghị.',
+    examples: [
+      { zh: '她请我们吃了北京烤鸭。', py: 'Tā qǐng wǒmen chī le Běijīng kǎoyā.', vi: 'Cô ấy mời chúng tôi ăn vịt quay Bắc Kinh.' },
+      { zh: '医生让我多休息。', py: 'Yīshēng ràng wǒ duō xiūxi.', vi: 'Bác sĩ bảo tôi nghỉ ngơi nhiều hơn.' },
+    ],
+    commonMistake: {
+      wrong: '她请吃我们北京烤鸭。',
+      right: '她请我们吃北京烤鸭。',
+      note: 'Đối tượng được mời/bảo (我们) phải đặt ngay sau 请/让/叫 rồi mới tới động từ thứ hai.',
+    },
+    quiz: {
+      prompt: 'Chọn câu kiêm ngữ đúng theo 《新HSK教程 2》 Bài 1:',
+      options: ['我妈买菜让我去超市。', '我妈让我去超市买点儿菜。', '我妈让去我超市买菜。'],
+      answerIndex: 1,
+      explanation: 'Cấu trúc chuẩn: 我妈 + 让 + 我 + 去超市买点儿菜.',
+    },
+  },
+  {
+    id: 'g2-5',
+    level: 2,
+    lessonRef: 'HSK 3.0 · 《新HSK教程 2》 Bài 2 & 7',
+    pattern: '还是...吧 / 一 + Động từ 1，就 + Động từ 2',
+    title: 'Đề xuất lựa chọn (还是...吧) và hành động nối tiếp (一...就...)',
+    explanation: '还是...吧 dùng đưa ra gợi ý sau khi cân nhắc (还是打车去北大吧). 一...就... diễn tả hễ hành động 1 xảy ra là hành động 2 lập tức nối tiếp.',
+    examples: [
+      { zh: '北京大学太远了，下次你们还是打车吧。', py: 'Běijīng Dàxué tài yuǎn le, xiàcì nǐmen háishì dǎchē ba.', vi: 'Đại học Bắc Kinh xa quá, lần sau các bạn bắt taxi đi nhé.' },
+      { zh: '儿子每天一回家就要吃饭。', py: 'Érzi měitiān yì huíjiā jiù yào chīfàn.', vi: 'Con trai mỗi ngày hễ về đến nhà là đòi ăn cơm ngay.' },
+    ],
+    commonMistake: {
+      wrong: '一下班就我回来了。',
+      right: '我一下班就回来了。',
+      note: 'Phó từ 就 luôn đặt sau chủ ngữ, ngay trước động từ thứ hai.',
+    },
+    quiz: {
+      prompt: 'Chọn câu đúng nghĩa “Trời lạnh rồi, chúng ta vẫn nên uống trà nóng thôi”:',
+      options: ['天冷了，我们还是喝热茶吧。', '天冷了，我们喝热茶还是吗？', '天冷了，还是喝热茶我们吧。'],
+      answerIndex: 0,
+      explanation: 'Chủ ngữ + 还是 + cụm động từ + 吧.',
     },
   },
 
@@ -204,6 +296,52 @@ export const GRAMMAR_BANK: GrammarPoint[] = [
       explanation: 'Phó từ 就 phải đặt sau chủ ngữ 你 của vế sau.',
     },
   },
+  {
+    id: 'g3-4',
+    level: 3,
+    lessonRef: 'HSK 3.0 · 《新HSK教程 3》 Bài 2',
+    pattern: 'Đại từ nghi vấn (什么/哪儿/谁) + ... + 就 + ... + Đại từ nghi vấn',
+    title: 'Đại từ nghi vấn dùng phiếm chỉ với 就 (Muốn gì... nấy)',
+    explanation: 'Khi cùng một đại từ nghi vấn xuất hiện ở cả hai vế nối bằng 就, câu không dùng để hỏi mà diễn tả sự linh hoạt, không giới hạn.',
+    examples: [
+      { zh: '你们想吃什么就点什么，不用客气。', py: 'Nǐmen xiǎng chī shénme jiù diǎn shénme, búyòng kèqi.', vi: 'Các bạn muốn ăn gì thì cứ gọi món đó, đừng khách sáo.' },
+      { zh: '周末哪儿安静，我们就去哪儿看书。', py: 'Zhōumò nǎr ānjìng, wǒmen jiù qù nǎr kànshū.', vi: 'Cuối tuần chỗ nào yên tĩnh thì chúng ta đến chỗ đó đọc sách.' },
+    ],
+    commonMistake: {
+      wrong: '你想吃什么就点那个。',
+      right: '你想吃什么就点什么。',
+      note: 'Cả hai vế phải lặp lại cùng một đại từ nghi vấn (什么...什么).',
+    },
+    quiz: {
+      prompt: 'Hoàn thành câu chuẩn 《新HSK教程 3》: “谁汉语说得好，我们就向___学习。”',
+      options: ['他', '谁', '什么'],
+      answerIndex: 1,
+      explanation: 'Cấu trúc phiếm chỉ đối xứng: 谁...就...谁.',
+    },
+  },
+  {
+    id: 'g3-5',
+    level: 3,
+    lessonRef: 'HSK 3.0 · 《新HSK教程 3》 Bài 8',
+    pattern: 'Động từ + 得 / 不 + Bổ ngữ kết quả hoặc xu hướng',
+    title: 'Bổ ngữ khả năng (看得懂 / 听不清楚 / 买得到)',
+    explanation: 'Chèn 得 (có thể) hoặc 不 (không thể) vào giữa động từ và bổ ngữ kết quả/xu hướng để diễn tả khả năng thực hiện đạt kết quả.',
+    examples: [
+      { zh: '这个中文电影你听得懂吗？', py: 'Zhège Zhōngwén diànyǐng nǐ tīng de dǒng ma?', vi: 'Bộ phim tiếng Trung này bạn có nghe hiểu được không?' },
+      { zh: '黑板上的字太小，我看不清楚。', py: 'Hēibǎn shàng de zì tài xiǎo, wǒ kàn bu qīngchu.', vi: 'Chữ trên bảng nhỏ quá, tôi nhìn không rõ.' },
+    ],
+    commonMistake: {
+      wrong: '我不能听懂他说的话。',
+      right: '我听不懂他说的话。',
+      note: 'Trong tiếng Trung khẩu ngữ và bài thi HSK 3, dùng dạng bổ ngữ khả năng 听不懂 tự nhiên hơn 不能听懂.',
+    },
+    quiz: {
+      prompt: 'Chọn cách nói tự nhiên cho “Thùng này nặng quá, một mình tôi không khiêng nổi”:',
+      options: ['这个箱子太重了，我一个人搬不动。', '这个箱子太重了，我一个人不搬动。', '这个箱子太重了，我一个人搬得不动。'],
+      answerIndex: 0,
+      explanation: 'Dạng phủ định bổ ngữ khả năng là Động từ + 不 + Bổ ngữ (搬不动).',
+    },
+  },
 
   // HSK 4
   {
@@ -272,6 +410,52 @@ export const GRAMMAR_BANK: GrammarPoint[] = [
       explanation: 'Phủ định 没 đặt trước giới từ 被.',
     },
   },
+  {
+    id: 'g4-4',
+    level: 4,
+    lessonRef: 'HSK 3.0 · 《新HSK教程 4上》 Bài 1 & 4',
+    pattern: '一方面...，另一方面... / 既...又...',
+    title: 'Trình bày song song hai khía cạnh (一方面...另一方面 & 既...又...)',
+    explanation: '一方面...另一方面 dùng phân tích hai mặt cùng lúc (lợi ích hoặc nguyên nhân). 既...又... nối hai tính chất hoặc hành động song hành trên cùng một đối tượng.',
+    examples: [
+      { zh: '学中文一方面要多读中文书，另一方面要多和中国人交流。', py: 'Xué Zhōngwén yì fāngmiàn yào duō dú Zhōngwén shū, lìng yì fāngmiàn yào duō hé Zhōngguórén jiāoliú.', vi: 'Học tiếng Trung một mặt phải đọc nhiều sách tiếng Trung, mặt khác phải giao lưu nhiều với người Trung Quốc.' },
+      { zh: '骑电动车既省力气，速度又快。', py: 'Qí diàndòngchē jì shěng lìqi, sùdù yòu kuài.', vi: 'Đi xe điện vừa đỡ tốn sức, tốc độ lại nhanh.' },
+    ],
+    commonMistake: {
+      wrong: '这个小区既安静，但是又方便。',
+      right: '这个小区既安静又方便。',
+      note: '既...又... biểu thị quan hệ song song đồng hướng, không đi kèm 但是.',
+    },
+    quiz: {
+      prompt: 'Chọn câu đúng cấu trúc 《新HSK教程 4上》 Bài 4:',
+      options: ['这个房子既上课方便，又很安全。', '这个房子既上课方便，或者很安全。', '这个房子既不方便，而且很安全。'],
+      answerIndex: 0,
+      explanation: '既...又... kết nối hai ưu điểm song song một cách tự nhiên.',
+    },
+  },
+  {
+    id: 'g4-5',
+    level: 4,
+    lessonRef: 'HSK 3.0 · 《新HSK教程 4上》 Bài 7 & 8',
+    pattern: '既然...，就... / 不管...，都...',
+    title: 'Suy luận từ sự thật (既然...就) và điều kiện không giới hạn (不管...都)',
+    explanation: '既然...就... dựa trên một sự việc đã rõ để đưa ra kết luận/lời khuyên. 不管...都... nhấn mạnh kết quả không đổi trong mọi tình huống (vế đầu phải chứa từ nghi vấn hoặc lựa chọn 还是/多么).',
+    examples: [
+      { zh: '既然不舒服，就回家休息吧。', py: 'Jìrán bù shūfu, jiù huíjiā xiūxi ba.', vi: 'Đã thấy không khỏe thì về nhà nghỉ ngơi đi.' },
+      { zh: '不管多晚，我都要回家吃晚饭。', py: 'Bùguǎn duō wǎn, wǒ dōu yào huíjiā chī wǎnfàn.', vi: 'Bất kể muộn đến đâu, tôi đều muốn về nhà ăn tối.' },
+    ],
+    commonMistake: {
+      wrong: '不管下雨，我都去上班。',
+      right: '不管下不下雨，我都去上班。',
+      note: 'Sau 不管 phải có hình thức lựa chọn (下不下雨 / 多大 / 谁), không dùng một sự việc khẳng định đơn lẻ.',
+    },
+    quiz: {
+      prompt: 'Chọn câu dùng 不管...都... chuẩn ngữ pháp HSK 4:',
+      options: ['不管雨很大，我都要去看电影。', '不管雨下得有多大，我都要去看电影。', '不管下雨了，我都要去看电影。'],
+      answerIndex: 1,
+      explanation: 'Sau 不管 có đại từ mức độ 有多大 tạo phạm vi mở không giới hạn.',
+    },
+  },
 
   // HSK 5
   {
@@ -336,6 +520,48 @@ export const GRAMMAR_BANK: GrammarPoint[] = [
       options: ['随着阅读量的增加，让他的写作水平提高了。', '随着阅读量的增加，他的写作水平提高了。', '随着阅读量的增加，使写作水平提高。'],
       answerIndex: 1,
       explanation: 'Bỏ 让/使 để 他的写作水平 làm chủ ngữ rõ ràng.',
+    },
+  },
+  {
+    id: 'g5-4',
+    level: 5,
+    pattern: '无论 / 宁可...，也...',
+    title: 'Biểu thị quyết tâm lựa chọn (宁可...也...)',
+    explanation: '宁可 A，也 B (Thà chấp nhận bất lợi A chứ kiên quyết giữ nguyên tắc/lựa chọn B). Rất hiệu quả trong bài đọc hiểu suy luận thái độ và bài luận HSK 5.',
+    examples: [
+      { zh: '他宁可多花一小时核对数据，也不愿草率提交报告。', py: 'Tā nìngkě duō huā yì xiǎoshí héduì shùjù, yě búyuàn cǎoshuài tíjiāo bàogào.', vi: 'Anh ấy thà tốn thêm một tiếng đối chiếu số liệu chứ không chịu nộp báo cáo qua loa.' },
+    ],
+    commonMistake: {
+      wrong: '我宁可喝茶，也喝咖啡。',
+      right: '我宁可少睡半小时，也要把这篇短文读完。',
+      note: '宁可...也... luôn đặt trước phương án người nói chấp nhận chịu thiệt hơn để bảo vệ lựa chọn vế sau.',
+    },
+    quiz: {
+      prompt: 'Chọn câu dùng đúng sắc thái 宁可...也...:',
+      options: ['她宁可走路去上班，也不愿在早高峰堵车。', '她宁可今天天气好，也去公园。', '她宁可喜欢读书，也喜欢运动。'],
+      answerIndex: 0,
+      explanation: 'Chấp nhận đi bộ (vất vả hơn) để tránh kẹt xe giờ cao điểm.',
+    },
+  },
+  {
+    id: 'g5-5',
+    level: 5,
+    pattern: '并非...，而是...',
+    title: 'Phủ định nhận định sai và khẳng định bản chất (并非...而是...)',
+    explanation: 'Cấu trúc văn viết trang trọng tương đương 不是...而是..., giúp bài viết HSK 5–6 sắc bén và khách quan hơn.',
+    examples: [
+      { zh: '记忆力下降并非不可逆转，而是与缺乏规律作息密切相关。', py: 'Jìyìlì xiàjiàng bìngfēi bùkě nìzhuǎn, érshì yǔ quēfá guīlǜ zuòxī mìqiè xiāngguān.', vi: 'Suy giảm trí nhớ hoàn toàn không phải không thể đảo ngược, mà liên quan mật thiết tới thiếu sinh hoạt điều độ.' },
+    ],
+    commonMistake: {
+      wrong: '他并非不喜欢，而是也喜欢。',
+      right: '他并非缺乏能力，而是缺少展示机会。',
+      note: 'Hai vế 并非...而是... phải đối lập rõ ràng giữa cái bị bác bỏ và nguyên nhân thực sự.',
+    },
+    quiz: {
+      prompt: 'Điền liên từ văn viết phù hợp: “成功___靠运气，___靠长期坚持。”',
+      options: ['并非...而是', '虽然...而是', '即使...而是'],
+      answerIndex: 0,
+      explanation: 'Cặp cố định văn viết trang trọng: 并非...而是...',
     },
   },
 
@@ -414,6 +640,53 @@ export const GRAMMAR_BANK: GrammarPoint[] = [
       ],
       answerIndex: 2,
       explanation: 'HSK 6 缩写 yêu cầu trung thành với nguyên tác, không tự ý bình luận hay sửa nhân vật.',
+    },
+  },
+  {
+    id: 'g6-4',
+    level: 6,
+    pattern: 'Nhận diện 语病: 句式杂糅 (Lẫn lộn hai khuôn mẫu câu)',
+    title: 'Tránh lỗi trộn lẫn cấu trúc câu (句式杂糅) trong Đọc 1 HSK 6',
+    explanation: 'Xảy ra khi ghép hai cấu trúc đồng nghĩa vào cùng một câu, ví dụ 本着...为原则 (trộn 本着...的原则 và 以...为原则) hoặc 原因是...造成的.',
+    examples: [
+      { zh: '这次活动以“绿色低碳”为原则。（Đúng）', py: 'Zhè cì huódòng yǐ "lǜsè dītàn" wéi yuánzé.', vi: 'Hoạt động lần này lấy "xanh ít carbon" làm nguyên tắc.' },
+      { zh: '事故的原因是操作失误。（Đúng）', py: 'Shìgù de yuányīn shì cāozuò shīwù.', vi: 'Nguyên nhân sự cố là thao tác sai sót.' },
+    ],
+    commonMistake: {
+      wrong: '事故的原因是由操作失误造成的。',
+      right: '事故是由操作失误造成的。',
+      note: 'Chỉ chọn một khuôn: 原因是... HOẶC 是由...造成的, không gộp cả hai.',
+    },
+    quiz: {
+      prompt: 'Câu nào KHÔNG mắc lỗi trộn lẫn cấu trúc (句式杂糅)?',
+      options: [
+        '这部纪录片主要围绕着古建筑保护展开讲述的。',
+        '该方案本着节约成本为原则制定。',
+        '该项目之所以延期，是因为关键设备未能按期到位。',
+      ],
+      answerIndex: 2,
+      explanation: 'A trộn 围绕...展开 và 是...的; B trộn 本着...的原则 và 以...为原则; C dùng 之所以...是因为... hoàn chỉnh.',
+    },
+  },
+  {
+    id: 'g6-5',
+    level: 6,
+    pattern: '唯有...，方能... / 固然...，但...',
+    title: 'Cấu trúc lập luận hai chiều học thuật HSK 6 (固然...但...)',
+    explanation: '固然 thừa nhận một khía cạnh đúng trước rồi dùng 但/然而 chuyển sang luận điểm trọng tâm, giúp bài nghị luận HSK 3.0 Cấp 6 và khẩu ngữ HSKK Cao cấp thuyết phục hơn.',
+    examples: [
+      { zh: '人工智能固然提升了信息检索效率，但深度思考仍离不开人的判断。', py: 'Réngōng zhìnéng gùrán tíshēng le xìnxī jiǎnsuǒ xiàolǜ, dàn shēndù sīkǎo réng líbukāi rén de pànduàn.', vi: 'AI tuy nâng cao hiệu suất tra cứu thông tin, nhưng tư duy sâu vẫn không thể tách rời phán đoán của con người.' },
+    ],
+    commonMistake: {
+      wrong: '固然天气不好，所以我们取消了活动。',
+      right: '天气固然不好，但大家的热情丝毫未减。',
+      note: '固然 đi với vế chuyển ý (但/然而), không đi với quan hệ nhân quả 所以.',
+    },
+    quiz: {
+      prompt: 'Chọn cặp liên từ văn viết phù hợp nhất: “速度___重要，___质量才是立足之本。”',
+      options: ['固然...但', '由于...但', '既然...但'],
+      answerIndex: 0,
+      explanation: '固然...但... thừa nhận tầm quan trọng của tốc độ rồi nhấn mạnh chất lượng là cốt lõi.',
     },
   },
 ];

@@ -14,7 +14,9 @@ interface AnalyticsViewProps {
   visits: VisitEvent[];
   activities: ActivityEvent[];
   accounts: UserAccount[];
+  isAdmin: boolean;
   onToggleAccountStatus: (uid: string) => void;
+  onNavigateAdmin: () => void;
 }
 
 const ACTION_LABELS: Record<ActivityAction, string> = {
@@ -23,6 +25,11 @@ const ACTION_LABELS: Record<ActivityAction, string> = {
   logout: 'Đăng xuất',
   consent_accepted: 'Đồng ý Chính sách bảo mật',
   status_changed: 'Đổi trạng thái tài khoản',
+  role_changed: 'Đổi vai trò tài khoản',
+  account_deleted: 'Xóa tài khoản & dữ liệu',
+  data_exported: 'Xuất dữ liệu JSON',
+  goal_set: 'Thiết lập mục tiêu học',
+  admin_action: 'Thao tác Quản trị Admin',
   grammar_done: 'Hoàn thành ngữ pháp',
   reading_done: 'Hoàn thành bài đọc',
   writing_saved: 'Lưu bài viết 方格纸',
@@ -34,7 +41,9 @@ export function AnalyticsView({
   visits,
   activities,
   accounts,
+  isAdmin,
   onToggleAccountStatus,
+  onNavigateAdmin,
 }: AnalyticsViewProps) {
   const [period, setPeriod] = useState<TrafficPeriod>('daily');
   const [activityFilter, setActivityFilter] = useState<'all' | 'auth' | 'study'>('all');
@@ -55,13 +64,28 @@ export function AnalyticsView({
     if (activityFilter === 'all') return activities;
     if (activityFilter === 'auth') {
       return activities.filter((a) =>
-        ['register', 'login', 'logout', 'consent_accepted', 'status_changed'].includes(a.action)
+        [
+          'register',
+          'login',
+          'logout',
+          'consent_accepted',
+          'status_changed',
+          'role_changed',
+          'account_deleted',
+          'data_exported',
+          'admin_action',
+        ].includes(a.action)
       );
     }
     return activities.filter((a) =>
-      ['grammar_done', 'reading_done', 'writing_saved', 'mock_completed', 'level_switch'].includes(
-        a.action
-      )
+      [
+        'goal_set',
+        'grammar_done',
+        'reading_done',
+        'writing_saved',
+        'mock_completed',
+        'level_switch',
+      ].includes(a.action)
     );
   }, [activities, activityFilter]);
 
@@ -167,9 +191,18 @@ export function AnalyticsView({
           <h2 id="accounts-control-heading" style={{ margin: 0, fontSize: '1.12rem' }}>
             Danh sách &amp; Kiểm soát tài khoản ({accounts.length})
           </h2>
+          {isAdmin && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={onNavigateAdmin}>
+              Mở trang Quản trị Admin đầy đủ
+            </button>
+          )}
         </div>
 
-        {accounts.length === 0 ? (
+        {!isAdmin ? (
+          <div className="notice">
+            Danh sách và quyền khóa/mở khóa tài khoản chỉ hiển thị cho <strong>Quản trị viên (Admin)</strong> theo nguyên tắc phân quyền bảo vệ dữ liệu cá nhân (Luật 91/2025/QH15).
+          </div>
+        ) : accounts.length === 0 ? (
           <p className="page-meta" style={{ margin: 0 }}>
             Chưa có tài khoản nào đăng ký trên trình duyệt này. Vào mục <strong>Tài khoản</strong> để tạo tài khoản học tập.
           </p>

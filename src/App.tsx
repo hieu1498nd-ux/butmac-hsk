@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HSK_LEVELS } from './data/levels';
 import { VOCAB_BANK } from './data/vocab';
-import { getCachedVocabAll, useLevelVocab } from './data/vocabLoader';
+import { getCachedVocabAll, HSK2_TOTAL_WORDS, useLevelVocab } from './data/vocabLoader';
 import { GRAMMAR_BANK } from './data/grammar';
 import { READING_PASSAGES } from './data/reading';
 import { WRITING_PROMPTS } from './data/writing';
@@ -10,8 +10,10 @@ import type {
   AppTab,
   HskLevel,
   MasteryState,
+  ModuleGoal,
   SavedMockAttempt,
   SavedWriting,
+  StudyModuleId,
   StudyStore,
   UserAccount,
   VisitEvent,
@@ -19,13 +21,19 @@ import type {
 import { foldText, todayIso } from './utils/chinese';
 import { defaultStore, isValidLevel, loadStoreForUid, saveStoreForUid } from './utils/storage';
 import {
+  ensureAdminAccountSeeded,
   getActiveAccount,
+  isAdminAccount,
   loadAccounts,
+  loadCookieConsent,
   PRIVACY_POLICY_VERSION,
+  saveCookieConsent,
   toggleAccountStatus,
+  type CookieConsentChoice,
 } from './services/auth';
 import { loadActivities, loadVisits, recordActivity, recordVisit } from './services/analytics';
 import { SearchIcon, SunMoonIcon } from './components/Icons';
+import { StudyGoalGate } from './components/StudyGoalGate';
 import { OverviewView } from './views/OverviewView';
 import { VocabView } from './views/VocabView';
 import { GrammarView } from './views/GrammarView';
@@ -36,10 +44,11 @@ import { MockExamView } from './views/MockExamView';
 import { ProgressView } from './views/ProgressView';
 import { RankingView } from './views/RankingView';
 import { AnalyticsView } from './views/AnalyticsView';
+import { AdminView } from './views/AdminView';
 import { AuthView } from './views/AuthView';
 import { PrivacyView } from './views/PrivacyView';
 
-const NAV_TABS: { id: AppTab; label: string }[] = [
+const BASE_NAV_TABS: { id: AppTab; label: string }[] = [
   { id: 'overview', label: 'Tổng quan' },
   { id: 'vocab', label: 'Từ vựng' },
   { id: 'grammar', label: 'Ngữ pháp' },
@@ -48,12 +57,13 @@ const NAV_TABS: { id: AppTab; label: string }[] = [
   { id: 'speaking', label: 'Nghe & Nói' },
   { id: 'mock', label: 'Thi thử' },
   { id: 'ranking', label: 'Xếp hạng' },
-  { id: 'analytics', label: 'Truy cập & Tài khoản' },
+  { id: 'analytics', label: 'Truy cập & Nhật ký' },
   { id: 'progress', label: 'Tiến độ' },
 ];
 
 const VALID_TABS = new Set<AppTab>([
-  ...NAV_TABS.map((t) => t.id),
+  ...BASE_NAV_TABS.map((t) => t.id),
+  'admin',
   'auth',
   'privacy',
 ]);
@@ -92,6 +102,9 @@ export function App() {
   );
   const [visits, setVisits] = useState<VisitEvent[]>(() => loadVisits());
   const [activities, setActivities] = useState<ActivityEvent[]>(() => loadActivities());
+  const [cookieConsent, setCookieConsent] = useState<CookieConsentChoice | null>(() =>
+    loadCookieConsent()
+  );
   const [showPinyin, setShowPinyin] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
@@ -109,6 +122,15 @@ export function App() {
   const visitLoggedRef = useRef(false);
   const { items: activeLevelVocab } = useLevelVocab(level);
 
+  const isAdmin = isAdminAccount(activeAccount);
+
+  const navTabs = useMemo(() => {
+    if (isAdmin) {
+      return [...BASE_NAV_TABS, { id: 'admin' as AppTab, label: 'Quản trị Admin' }];
+    }
+    return BASE_NAV_TABS;
+  }, [isAdmin]);
+
   const actor = useMemo(
     () => ({
       uid: activeAccount?.uid ?? 'guest',
@@ -117,8 +139,11 @@ export function App() {
     [activeAccount]
   );
 
-  // Record one visit per page session on mount
+  // Seed default Admin account once & record visit
   useEffect(() => {
+    void ensureAdminAccountSeeded().then((seeded) => {
+      setAccounts(seeded);
+    });
     if (visitLoggedRef.current) return;
     visitLoggedRef.current = true;
     recordVisit({
@@ -306,7 +331,7 @@ export function App() {
     if (kind === 'register' && nextAccount) {
       logEvent(
         'consent_accepted',
-        `Đồng ý Chính sách bảo mật phiên bản ${PRIVACY_POLICY_VERSION}`,
+        `Đồng ý Chính sách bảo mật & Điều khoản ${PRIVACY_POLICY_VERSION}`,
         { uid: nextAccount.uid, displayName: nextAccount.displayName }
       );
       logEvent(
@@ -319,7 +344,7 @@ export function App() {
     } else if (kind === 'login' && nextAccount) {
       logEvent(
         'login',
-        `Đăng nhập qua ${nextAccount.provider.toUpperCase()} (${nextAccount.email})`,
+        `Đăng nhập (${nextAccount.role.toUpperCase()}) qua ${nextAccount.provider.toUpperCase()} (${nextAccount.email})`,
         { uid: nextAccount.uid, displayName: nextAccount.displayName }
       );
       recordVisit({ uid: nextAccount.uid, displayName: nextAccount.displayName, tab: 'auth', level });
@@ -345,6 +370,54 @@ export function App() {
         }`
       );
     }
+  };
+
+  const handleRefreshAdminAccounts = (
+    nextAccounts: UserAccount[],
+    auditDetail: string,
+    action: ActivityEvent['action'] = 'admin_action'
+  ) => {
+    setAccounts(nextAccounts);
+    logEvent(action, auditDetail);
+  };
+
+  const handleSelfAccountDeleted = (uid: string) => {
+    logEvent('account_deleted', `Người dùng tự xóa vĩnh viễn tài khoản (${uid})`);
+    setActiveAccount(null);
+    setAccounts(loadAccounts());
+    setStore(loadStoreForUid(null));
+  };
+
+  const handleExportPersonalData = () => {
+    const payload = {
+      domain: 'https://butmachsk.io',
+      exportedAt: new Date().toISOString(),
+      account: activeAccount ? { ...activeAccount, passwordHash: '[REDACTED]' } : null,
+      studyStore: store,
+      activities: activities.filter((a) => a.uid === actor.uid),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `butmachsk-personal-data-${todayIso()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    logEvent('data_exported', 'Người dùng tải bản sao dữ liệu cá nhân (JSON)');
+  };
+
+  const handleConfirmModuleGoal = (moduleId: StudyModuleId, goal: ModuleGoal) => {
+    const key = `${level}:${moduleId}`;
+    setStore((prev) => ({
+      ...prev,
+      moduleGoals: { ...(prev.moduleGoals ?? {}), [key]: goal },
+    }));
+    logEvent(
+      'goal_set',
+      `Đặt mục tiêu ${moduleId.toUpperCase()} HSK ${level}: ${goal.targetScore}/${goal.totalScore} điểm · ${goal.durationDays} ngày (${goal.dailyMinutes} phút/ngày)`,
+      undefined,
+      level
+    );
   };
 
   const handleSetExamDate = (date: string, lv: HskLevel) => {
@@ -428,6 +501,14 @@ export function App() {
     );
   };
 
+  const handleCookieChoice = (choiceLevel: 'essential' | 'all') => {
+    setCookieConsent(saveCookieConsent(choiceLevel));
+    logEvent(
+      'consent_accepted',
+      `Xác nhận tùy chọn Cookie/Lưu trữ: ${choiceLevel === 'all' ? 'Tất cả' : 'Chỉ thiết yếu'}`
+    );
+  };
+
   return (
     <>
       <header className="app-header">
@@ -443,7 +524,12 @@ export function App() {
             <span className="brand-seal" aria-hidden="true">
               笔墨
             </span>
-            <span className="brand-title">Bút Mặc HSK</span>
+            <div>
+              <div className="brand-title">Bút Mặc HSK</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', fontWeight: 500 }}>
+                butmacHSK.io
+              </div>
+            </div>
           </a>
 
           <div className="level-strip" role="group" aria-label="Chọn cấp độ HSK từ 1 đến 6">
@@ -542,14 +628,16 @@ export function App() {
               aria-pressed={tab === 'auth'}
               onClick={() => navigate('auth', level)}
             >
-              {activeAccount ? activeAccount.displayName : 'Đăng nhập / Đăng ký'}
+              {activeAccount
+                ? `${activeAccount.displayName}${activeAccount.role === 'admin' ? ' (Admin)' : ''}`
+                : 'Đăng nhập / Đăng ký'}
             </button>
           </div>
         </div>
 
         <nav className="tab-bar" aria-label="Các khu vực học tập">
           <div className="tab-list">
-            {NAV_TABS.map((item) => (
+            {navTabs.map((item) => (
               <a
                 key={item.id}
                 href={routeUrl(level, item.id)}
@@ -578,52 +666,94 @@ export function App() {
           />
         )}
         {tab === 'vocab' && (
-          <VocabView
+          <StudyGoalGate
             level={level}
-            store={store}
-            showPinyin={showPinyin}
-            onSetMastery={handleSetMastery}
-          />
+            moduleId="vocab"
+            savedGoal={store.moduleGoals?.[`${level}:vocab`]}
+            onConfirmGoal={(goal) => handleConfirmModuleGoal('vocab', goal)}
+          >
+            <VocabView
+              level={level}
+              store={store}
+              showPinyin={showPinyin}
+              onSetMastery={handleSetMastery}
+            />
+          </StudyGoalGate>
         )}
         {tab === 'grammar' && (
-          <GrammarView
+          <StudyGoalGate
             level={level}
-            store={store}
-            showPinyin={showPinyin}
-            onMarkGrammarDone={handleMarkGrammarDone}
-          />
+            moduleId="grammar"
+            savedGoal={store.moduleGoals?.[`${level}:grammar`]}
+            onConfirmGoal={(goal) => handleConfirmModuleGoal('grammar', goal)}
+          >
+            <GrammarView
+              level={level}
+              store={store}
+              showPinyin={showPinyin}
+              onMarkGrammarDone={handleMarkGrammarDone}
+            />
+          </StudyGoalGate>
         )}
         {tab === 'reading' && (
-          <ReadingView
+          <StudyGoalGate
             level={level}
-            store={store}
-            showPinyin={showPinyin}
-            onMarkReadingDone={handleMarkReadingDone}
-          />
+            moduleId="reading"
+            savedGoal={store.moduleGoals?.[`${level}:reading`]}
+            onConfirmGoal={(goal) => handleConfirmModuleGoal('reading', goal)}
+          >
+            <ReadingView
+              level={level}
+              store={store}
+              showPinyin={showPinyin}
+              onMarkReadingDone={handleMarkReadingDone}
+            />
+          </StudyGoalGate>
         )}
         {tab === 'writing' && (
-          <WritingView
+          <StudyGoalGate
             level={level}
-            store={store}
-            onSaveDraft={handleSaveDraft}
-            onSaveSubmission={handleSaveSubmission}
-          />
+            moduleId="writing"
+            savedGoal={store.moduleGoals?.[`${level}:writing`]}
+            onConfirmGoal={(goal) => handleConfirmModuleGoal('writing', goal)}
+          >
+            <WritingView
+              level={level}
+              store={store}
+              onSaveDraft={handleSaveDraft}
+              onSaveSubmission={handleSaveSubmission}
+            />
+          </StudyGoalGate>
         )}
         {tab === 'speaking' && (
-          <SpeakingView
+          <StudyGoalGate
             level={level}
-            store={store}
-            showPinyin={showPinyin}
-            onRecordSpeakingScore={handleRecordSpeaking}
-          />
+            moduleId="speaking"
+            savedGoal={store.moduleGoals?.[`${level}:speaking`]}
+            onConfirmGoal={(goal) => handleConfirmModuleGoal('speaking', goal)}
+          >
+            <SpeakingView
+              level={level}
+              store={store}
+              showPinyin={showPinyin}
+              onRecordSpeakingScore={handleRecordSpeaking}
+            />
+          </StudyGoalGate>
         )}
         {tab === 'mock' && (
-          <MockExamView
+          <StudyGoalGate
             level={level}
-            previousAttempts={store.mockAttempts}
-            onSaveAttempt={handleSaveMockAttempt}
-            onNavigate={navigate}
-          />
+            moduleId="mock"
+            savedGoal={store.moduleGoals?.[`${level}:mock`]}
+            onConfirmGoal={(goal) => handleConfirmModuleGoal('mock', goal)}
+          >
+            <MockExamView
+              level={level}
+              previousAttempts={store.mockAttempts}
+              onSaveAttempt={handleSaveMockAttempt}
+              onNavigate={navigate}
+            />
+          </StudyGoalGate>
         )}
         {tab === 'ranking' && (
           <RankingView
@@ -638,7 +768,20 @@ export function App() {
             visits={visits}
             activities={activities}
             accounts={accounts}
+            isAdmin={isAdmin}
             onToggleAccountStatus={handleToggleAccountStatus}
+            onNavigateAdmin={() => navigate('admin', level)}
+          />
+        )}
+        {tab === 'admin' && (
+          <AdminView
+            activeAccount={activeAccount}
+            accounts={accounts}
+            visits={visits}
+            activities={activities}
+            onRefreshAccounts={handleRefreshAdminAccounts}
+            onToggleAccountStatus={handleToggleAccountStatus}
+            onNavigate={navigate}
           />
         )}
         {tab === 'progress' && (
@@ -652,16 +795,60 @@ export function App() {
         {tab === 'auth' && (
           <AuthView
             activeAccount={activeAccount}
+            activeStore={store}
             onAuthChange={handleAuthChange}
+            onAccountDeleted={handleSelfAccountDeleted}
+            onExportPersonalData={handleExportPersonalData}
             onNavigate={navigate}
           />
         )}
         {tab === 'privacy' && <PrivacyView onNavigate={navigate} />}
       </main>
 
+      {!cookieConsent && (
+        <aside className="cookie-banner" role="dialog" aria-label="Thông báo Cookie và lưu trữ dữ liệu">
+          <div className="cookie-banner-inner">
+            <div style={{ flex: '1 1 380px' }}>
+              <strong>Thông báo Lưu trữ &amp; Bảo vệ Dữ liệu Cá nhân (butmacHSK.io)</strong>
+              <p className="page-meta" style={{ margin: '3px 0 0' }}>
+                Tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 &amp; NĐ 13/2023/NĐ-CP: Website dùng lưu trữ trình duyệt để lưu tiến độ học và thống kê phiên. Xem{' '}
+                <a
+                  href={routeUrl(level, 'privacy')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('privacy', level);
+                  }}
+                >
+                  Chính sách bảo mật ({PRIVACY_POLICY_VERSION})
+                </a>
+                .
+              </p>
+            </div>
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => handleCookieChoice('essential')}
+              >
+                Chỉ dùng thiết yếu
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => handleCookieChoice('all')}
+              >
+                Đồng ý tất cả
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
+
       <footer className="app-footer">
         <div className="footer-inner">
-          <span>Bút Mặc HSK (笔墨 HSK) — Chương trình chuẩn HSK 2.0 (4.991 từ · HSK 1–6).</span>
+          <span>
+            <strong>butmacHSK.io</strong> (Bút Mặc HSK · 笔墨 HSK) — HSK 3.0 Cấp 1–4 (《新HSK教程》) &amp; HSK 2.0 Cấp 5–6 ({HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ · 24 đề thi thử).
+          </span>
           <div className="row" style={{ gap: 14 }}>
             <a
               href={routeUrl(level, 'privacy')}
@@ -670,11 +857,9 @@ export function App() {
                 navigate('privacy', level);
               }}
             >
-              Chính sách bảo mật ({PRIVACY_POLICY_VERSION})
+              Chính sách bảo mật &amp; Điều khoản ({PRIVACY_POLICY_VERSION})
             </a>
-            <span>
-              Dữ liệu mở: complete-hsk-vocabulary (MIT), CC-CEDICT (CC BY-SA 4.0), hanviet-pinyin-wordlist (MIT).
-            </span>
+            <span>Liên hệ DPO: privacy@butmachsk.io</span>
           </div>
         </div>
       </footer>

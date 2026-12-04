@@ -1,38 +1,47 @@
-# Bút Mặc HSK (笔墨 HSK)
+# Bút Mặc HSK — `butmacHSK.io` (笔墨 HSK)
 
-Website học trực tuyến: **https://hieu1498nd-ux.github.io/butmac-hsk/**
+Website học trực tuyến chính thức: **https://butmacHSK.io** (`https://butmachsk.io`)
 
-Ứng dụng web tự học tiếng Trung theo chương trình chuẩn **HSK 2.0 (HSK 1–6 · 4.991 từ)**, tích hợp bộ từ vựng chia theo bài giáo trình chuẩn kèm âm Hán-Việt, phiên âm màu 4 thanh điệu, giấy ô vuông luyện viết `方格纸`, tập viết chữ Hán `米字格`, đọc hiểu song ngữ, nghe nói HSKK và phòng thi thử trên máy.
+Nền tảng web tự học tiếng Trung chuẩn **HSK 3.0 (`《新HSK教程 1–4》` cho Cấp 1–4)** và **HSK 2.0 (cho Cấp 5–6)** với tổng **6.979 từ vựng**, tích hợp bộ thiết lập mục tiêu & gợi ý lộ trình trước mỗi phần học, câu đọc Nghe & Nói phóng to nổi bật, giấy ô vuông luyện viết `方格纸`, tập viết `米字格`, **24 đề thi thử mô phỏng (HSK 2.0 & HSK 3.0)**, hệ thống xác thực tuân thủ pháp luật Việt Nam và bảng Quản trị Admin.
 
-## Dữ liệu chuẩn HSK 2.0
+## Cơ sở dữ liệu Giáo trình (HSK 3.0 Cấp 1–4 & HSK 2.0 Cấp 5–6)
 
-| Cấp độ | Số từ HSK 2.0 | Số bài giáo trình | Tệp dữ liệu tải theo cấp |
-|---|---:|---:|---|
-| HSK 1 | 150 | 15 bài | `public/data/hsk-1.json` |
-| HSK 2 | 147 | 15 bài | `public/data/hsk-2.json` |
-| HSK 3 | 298 | 20 bài | `public/data/hsk-3.json` |
-| HSK 4 | 598 | 20 bài | `public/data/hsk-4.json` |
-| HSK 5 | 1.298 | 36 bài | `public/data/hsk-5.json` |
-| HSK 6 | 2.500 | 40 bài | `public/data/hsk-6.json` |
-| **Tổng** | **4.991** | **146 bài** | Tự động nạp theo cấp, phân trang 40 từ/trang |
+| Cấp độ | Chuẩn áp dụng | Giáo trình đối chiếu | Số từ | Số bài | Tệp dữ liệu |
+|---|---|---|---:|---:|---|
+| HSK 1 | **HSK 3.0** | `《新HSK教程 1》` | 506 | 15 bài | `public/data/hsk-1.json` |
+| HSK 2 | **HSK 3.0** | `《新HSK教程 2》` | 750 | 15 bài | `public/data/hsk-2.json` |
+| HSK 3 | **HSK 3.0** | `《新HSK教程 3》` | 953 | 18 bài | `public/data/hsk-3.json` |
+| HSK 4 | **HSK 3.0** | `《新HSK教程 4上 & 4下》` | 972 | 20 bài | `public/data/hsk-4.json` |
+| HSK 5 | HSK 2.0 | HSK Standard Course 5 | 1.298 | 36 bài | `public/data/hsk-5.json` |
+| HSK 6 | HSK 2.0 | HSK Standard Course 6 | 2.500 | 40 bài | `public/data/hsk-6.json` |
+| **Tổng** | **HSK 3.0 + 2.0** | **144 bài học** | **6.979** | **144 bài** | Nạp động theo cấp độ |
 
-Tái tạo bộ dữ liệu từ nguồn mở chuẩn HSK 2.0:
+Tái tạo toàn bộ dữ liệu từ vựng chuẩn:
 
 ```bash
-node scripts/build-hsk2-db.mjs
+node scripts/build-curriculum-db.mjs
 ```
 
-### Nguồn dữ liệu mở
-- `drkameleon/complete-hsk-vocabulary` (MIT) & CC-CEDICT (CC BY-SA 4.0): danh mục từ chuẩn HSK 2.0, chữ Phồn thể, bộ thủ, phiên âm, từ loại, lượng từ và định nghĩa.
-- `ph0ngp/hanviet-pinyin-wordlist` (MIT): bảng tra âm Hán-Việt theo từng chữ và phiên âm.
-- Chỉ mục bài học theo Giáo trình chuẩn HSK Standard Course 1–6 (`joelypoley/hsk_standard_course_vocab`).
+## Đề thi thử mô phỏng HSK 2.0 & HSK 3.0 (24 đề)
 
-## Tính năng quản trị, tài khoản & bảo mật
+- Mỗi trình độ từ **HSK 1 đến HSK 6** đều có sẵn **ít nhất 2 đề chuẩn HSK 3.0** và **2 đề chuẩn HSK 2.0** (tổng 24 đề thi thử trên máy).
+- Đầy đủ 3 kỹ năng Nghe (`听力`), Đọc (`阅读`) và Viết (`写作`), bấm giờ phòng thi, chấm điểm tự động và giải thích đáp án chi tiết.
 
-- **Đăng ký / Đăng nhập (Google, Apple, Email)**: Bắt buộc người dùng đọc và đánh dấu đồng ý **Chính sách bảo mật (`2026-12-v1`)** trước khi tạo tài khoản; lưu vết phiên bản và thời điểm đồng ý.
-- **Kích hoạt Google & Apple OAuth thật qua Firebase**: Thêm 4 GitHub Actions Secrets (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`), bật Google & Apple trong Firebase Authentication và thêm tên miền `hieu1498nd-ux.github.io` vào Authorized domains.
-- **Kiểm soát lượng truy cập & hoạt động tài khoản**: Biểu đồ cột SVG hằng ngày (14 ngày), hằng tuần (8 tuần), hằng tháng (6 tháng); bảng quản lý tài khoản (khóa/mở khóa) và nhật ký thao tác thời gian thực.
-- **Xếp hạng học tập & quá trình thi thử trực quan**: Bảng xếp hạng tính điểm minh bạch theo tiến độ thực, thanh tiến trình trực tiếp trong phòng thi thử và biểu đồ xu hướng điểm thi thử theo thời gian.
+## Tính năng nổi bật
+
+- **Thiết lập mục tiêu & Gợi ý lộ trình ngoài mỗi phần học**: Người học nhập mục tiêu điểm số, số ngày và số phút/ngày → hệ thống tự sinh chương trình học 3 giai đoạn → người học xác nhận ấn **Bắt đầu học** mới mở cửa sổ học tập.
+- **Nghe & Nói nổi bật dễ đọc**: Khung câu đọc phóng to nổi bật với 3 mức cỡ chữ (`Vừa / To / Rất to`), phiên âm màu 4 thanh điệu và tốc độ đọc linh hoạt (`0.72x / 0.9x / 1.0x`).
+- **Tuân thủ pháp luật Việt Nam về Bảo vệ Dữ liệu Cá nhân**: Đối chiếu **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15**, **Nghị định 13/2023/NĐ-CP**, **Luật An ninh mạng 2018** và **Nghị định 147/2024/NĐ-CP** với 3 ô xác nhận chủ động (không tích sẵn), tách biệt tùy chọn nhận thông báo, Cookie Banner và quyền tự xuất/xóa dữ liệu.
+- **Phân quyền Quản trị viên (Admin RBAC)**: Trang **Quản trị Admin** riêng biệt cho phép quản lý người dùng, khóa/mở khóa, cấp/thu hồi quyền Admin, xuất dữ liệu JSON, đổi mật khẩu Admin và theo dõi nhật ký kiểm toán.
+
+## Cấu hình tên miền tùy chỉnh `butmacHSK.io`
+
+Tệp `public/CNAME` đã được cấu hình sẵn `butmachsk.io`. Để trỏ tên miền thật về GitHub Pages:
+
+1. Đăng ký tên miền `butmachsk.io` (đã kiểm tra khả dụng trên WHOIS `.io`) tại nhà đăng ký tên miền (Cloudflare, Namecheap, Porkbun...).
+2. Cấu hình DNS bản ghi `A` trỏ về 4 IP GitHub Pages (`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`) và bản ghi `CNAME` cho `www` trỏ về `butmachsk.io`.
+3. Trong cài đặt Deploy Pages, nhập Custom domain `butmachsk.io` và bật **Enforce HTTPS**.
+4. Nếu kích hoạt Firebase Google/Apple OAuth, thêm `butmachsk.io` vào mục **Authorized domains** trên Firebase Console.
 
 ## Chạy cục bộ & Kiểm thử
 

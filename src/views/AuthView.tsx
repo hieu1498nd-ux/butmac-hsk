@@ -1,17 +1,25 @@
 import { useState } from 'react';
-import type { AppTab, UserAccount } from '../types';
+import type { AppTab, StudyStore, UserAccount } from '../types';
 import {
+  DEFAULT_ADMIN_UID,
+  deleteAccountAndData,
+  evaluatePasswordStrength,
   loginLocalAccount,
   loginWithOAuthProvider,
   logoutAccount,
   PRIVACY_POLICY_VERSION,
   registerLocalAccount,
+  TERMS_OF_SERVICE_VERSION,
+  updateAccountMarketingPreference,
 } from '../services/auth';
 import { isFirebaseConfigured } from '../services/firebase';
 
 interface AuthViewProps {
   activeAccount: UserAccount | null;
+  activeStore: StudyStore;
   onAuthChange: (account: UserAccount | null, eventKind: 'register' | 'login' | 'logout') => void;
+  onAccountDeleted: (uid: string) => void;
+  onExportPersonalData: () => void;
   onNavigate: (tab: AppTab) => void;
 }
 
@@ -34,17 +42,36 @@ function AppleMark() {
   );
 }
 
-export function AuthView({ activeAccount, onAuthChange, onNavigate }: AuthViewProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('register');
+export function AuthView({
+  activeAccount,
+  activeStore,
+  onAuthChange,
+  onAccountDeleted,
+  onExportPersonalData,
+  onNavigate,
+}: AuthViewProps) {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Explicit un-ticked legal consent checkboxes (Luật BVDLCN 91/2025/QH15 & NĐ 13/2023/NĐ-CP)
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [dataConsentAccepted, setDataConsentAccepted] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [loginPolicyConfirmed, setLoginPolicyConfirmed] = useState(false);
+
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
+  const [confirmDeleteSelf, setConfirmDeleteSelf] = useState(false);
 
   const firebaseReady = isFirebaseConfigured();
+  const pwStrength = evaluatePasswordStrength(password);
+  const allMandatoryRegisterConsents = termsAccepted && dataConsentAccepted && ageConfirmed;
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,15 +84,24 @@ export function AuthView({ activeAccount, onAuthChange, onNavigate }: AuthViewPr
           displayName,
           email,
           password,
-          consentAccepted,
+          confirmPassword,
+          consentAccepted: dataConsentAccepted,
+          termsAccepted,
+          ageConfirmed,
+          marketingOptIn,
         });
         onAuthChange(created, 'register');
-        setInfoMsg('Đăng ký thành công. Dữ liệu học tập sẽ lưu riêng cho tài khoản của bạn.');
+        setInfoMsg('Đăng ký tài khoản thành công. Hệ thống đã ghi nhận đầy đủ dấu vết đồng ý bảo mật theo quy định pháp luật Việt Nam.');
         setPassword('');
+        setConfirmPassword('');
       } else {
-        const signed = await loginLocalAccount(email, password);
+        const signed = await loginLocalAccount(email, password, loginPolicyConfirmed);
         onAuthChange(signed, 'login');
-        setInfoMsg('Đăng nhập thành công.');
+        setInfoMsg(
+          signed.role === 'admin'
+            ? 'Đăng nhập tài khoản Quản trị viên thành công. Bạn có thể mở bảng Quản trị Admin trên thanh điều hướng.'
+            : 'Đăng nhập thành công.'
+        );
         setPassword('');
       }
     } catch (err) {
@@ -78,20 +114,24 @@ export function AuthView({ activeAccount, onAuthChange, onNavigate }: AuthViewPr
   const handleOAuth = async (provider: 'google' | 'apple') => {
     setErrorMsg('');
     setInfoMsg('');
-    if (mode === 'register' && !consentAccepted) {
+    if (mode === 'register' && !allMandatoryRegisterConsents) {
       setErrorMsg(
-        `Bạn bắt buộc phải đánh dấu đồng ý Chính sách bảo mật (${PRIVACY_POLICY_VERSION}) trước khi đăng ký bằng ${
-          provider === 'google' ? 'Google' : 'Apple'
-        }.`
+        'Bạn bắt buộc phải tích chọn cả 3 thỏa thuận bắt buộc (Điều khoản sử dụng, Chính sách bảo vệ dữ liệu cá nhân và Xác nhận độ tuổi) trước khi đăng ký.'
       );
+      return;
+    }
+    if (mode === 'login' && !loginPolicyConfirmed) {
+      setErrorMsg('Vui lòng đánh dấu xác nhận tuân thủ Điều khoản sử dụng & Chính sách bảo mật trước khi đăng nhập.');
       return;
     }
     setBusy(true);
     try {
       const { account, isNew } = await loginWithOAuthProvider(
         provider,
-        consentAccepted,
-        mode === 'register'
+        dataConsentAccepted,
+        mode === 'register',
+        termsAccepted,
+        ageConfirmed
       );
       onAuthChange(account, isNew ? 'register' : 'login');
       setInfoMsg(
@@ -109,82 +149,181 @@ export function AuthView({ activeAccount, onAuthChange, onNavigate }: AuthViewPr
   const handleLogout = async () => {
     await logoutAccount();
     onAuthChange(null, 'logout');
-    setInfoMsg('Đã đăng xuất. Bạn vẫn có thể học ở chế độ khách.');
+    setInfoMsg('Đã đăng xuất an toàn.');
   };
+
+  const handleToggleMarketing = () => {
+    if (!activeAccount) return;
+    const nextVal = !activeAccount.marketingOptIn;
+    const updatedList = updateAccountMarketingPreference(activeAccount.uid, nextVal);
+    const updatedAcc = updatedList.find((a) => a.uid === activeAccount.uid) ?? null;
+    if (updatedAcc) onAuthChange(updatedAcc, 'login');
+    setInfoMsg(
+      nextVal
+        ? 'Đã bật nhận thông báo lịch ôn thi.'
+        : 'Đã rút lại sự đồng ý nhận thông báo tiếp thị/nhắc học (theo quyền chủ thể dữ liệu).'
+    );
+  };
+
+  const handleDeleteOwnAccount = () => {
+    if (!activeAccount) return;
+    try {
+      deleteAccountAndData(activeAccount.uid);
+      onAccountDeleted(activeAccount.uid);
+      setConfirmDeleteSelf(false);
+      setInfoMsg('Đã xóa vĩnh viễn tài khoản và toàn bộ dữ liệu cá nhân liên quan.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể xóa tài khoản.');
+    }
+  };
+
+  const masteredCount = Object.values(activeStore.vocabMastery).filter((s) => s === 'mastered').length;
 
   return (
     <div className="stack-lg">
       <div className="page-head">
         <div>
-          <h1>Tài khoản học viên — Đăng ký &amp; Đăng nhập</h1>
+          <h1>Tài khoản &amp; Xác thực — butmacHSK.io</h1>
           <p className="page-meta">
-            Hỗ trợ đăng nhập Google, Apple (khi gắn khóa Firebase OAuth) và tài khoản Email bảo mật cục bộ.
+            Thiết kế tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15, Nghị định 13/2023/NĐ-CP và Nghị định 147/2024/NĐ-CP của Việt Nam.
           </p>
         </div>
         <button type="button" className="btn btn-sm" onClick={() => onNavigate('privacy')}>
-          Đọc toàn văn Chính sách bảo mật
+          Đọc toàn văn Điều khoản &amp; Chính sách bảo mật
         </button>
       </div>
 
       {activeAccount ? (
-        <section className="band stack-md">
-          <div className="row-between">
+        <div className="stack-lg">
+          <section className="band stack-md">
+            <div className="row-between">
+              <div>
+                <div className="row" style={{ marginBottom: 4 }}>
+                  <h2 style={{ margin: 0, fontSize: '1.2rem' }}>{activeAccount.displayName}</h2>
+                  <span className={`tag ${activeAccount.role === 'admin' ? 'tag-seal' : 'tag-jade'}`}>
+                    {activeAccount.role === 'admin' ? 'Quản trị viên (ADMIN)' : 'Học viên'}
+                  </span>
+                </div>
+                <p className="page-meta" style={{ margin: 0 }}>
+                  {activeAccount.email} · Phương thức: <strong>{activeAccount.provider.toUpperCase()}</strong>
+                </p>
+              </div>
+              <span className="tag tag-jade">Đang hoạt động</span>
+            </div>
+
+            <dl className="spec-grid">
+              <div>
+                <dt>Chính sách bảo mật đã ký</dt>
+                <dd>{activeAccount.privacyConsentVersion}</dd>
+              </div>
+              <div>
+                <dt>Điều khoản sử dụng đã ký</dt>
+                <dd>{activeAccount.termsAcceptedVersion ?? TERMS_OF_SERVICE_VERSION}</dd>
+              </div>
+              <div>
+                <dt>Thời điểm xác nhận đồng ý</dt>
+                <dd>{new Date(activeAccount.privacyConsentAt).toLocaleString('vi-VN')}</dd>
+              </div>
+              <div>
+                <dt>Số phiên đăng nhập</dt>
+                <dd>{activeAccount.loginCount} lượt</dd>
+              </div>
+            </dl>
+
+            <div className="row">
+              {activeAccount.role === 'admin' && (
+                <button type="button" className="btn btn-primary" onClick={() => onNavigate('admin')}>
+                  Mở Bảng Quản trị Admin
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => onNavigate('ranking')}>
+                Xem xếp hạng &amp; tiến bộ thi thử
+              </button>
+              <button type="button" className="btn" onClick={handleLogout}>
+                Đăng xuất an toàn
+              </button>
+            </div>
+          </section>
+
+          <section className="band stack-md" aria-labelledby="data-rights-heading">
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{activeAccount.displayName}</h2>
-              <p className="page-meta" style={{ margin: '2px 0 0' }}>
-                {activeAccount.email} · Phương thức: <strong>{activeAccount.provider.toUpperCase()}</strong>
+              <h2 id="data-rights-heading" style={{ margin: 0, fontSize: '1.08rem' }}>
+                Quyền chủ thể dữ liệu cá nhân (Luật 91/2025/QH15 &amp; NĐ 13/2023/NĐ-CP)
+              </h2>
+              <p className="page-meta" style={{ marginTop: 4 }}>
+                Bạn toàn quyền kiểm soát dữ liệu đang lưu cho tài khoản này ({masteredCount} từ đã thuộc, {activeStore.savedWritings.length} bài viết, {activeStore.mockAttempts.length} lượt thi thử).
               </p>
             </div>
-            <span className="tag tag-jade">Đang đăng nhập</span>
-          </div>
 
-          <dl className="spec-grid">
-            <div>
-              <dt>Thỏa thuận bảo mật đã ký</dt>
-              <dd>{activeAccount.privacyConsentVersion}</dd>
+            <div className="check-row">
+              <div>
+                <strong>Quyền rút lại sự đồng ý nhận thông báo / cập nhật</strong>
+                <div className="page-meta" style={{ margin: 0 }}>
+                  Trạng thái hiện tại: {activeAccount.marketingOptIn ? 'Đang bật nhận thông báo' : 'Đã tắt (không nhận thông báo tiếp thị)'}
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={handleToggleMarketing}>
+                {activeAccount.marketingOptIn ? 'Rút lại sự đồng ý' : 'Bật thông báo ôn thi'}
+              </button>
             </div>
-            <div>
-              <dt>Thời điểm đồng ý</dt>
-              <dd>{new Date(activeAccount.privacyConsentAt).toLocaleString('vi-VN')}</dd>
-            </div>
-            <div>
-              <dt>Số phiên đăng nhập</dt>
-              <dd>{activeAccount.loginCount} lượt</dd>
-            </div>
-            <div>
-              <dt>Đăng nhập gần nhất</dt>
-              <dd>{new Date(activeAccount.lastLoginAt).toLocaleString('vi-VN')}</dd>
-            </div>
-          </dl>
 
-          <div className="row">
-            <button type="button" className="btn btn-primary" onClick={() => onNavigate('ranking')}>
-              Xem thứ hạng học tập của tôi
-            </button>
-            <button type="button" className="btn" onClick={() => onNavigate('analytics')}>
-              Xem nhật ký hoạt động
-            </button>
-            <button type="button" className="btn" onClick={handleLogout}>
-              Đăng xuất tài khoản
-            </button>
-          </div>
-        </section>
+            <div className="check-row">
+              <div>
+                <strong>Quyền được cung cấp &amp; sao lưu dữ liệu cá nhân</strong>
+                <div className="page-meta" style={{ margin: 0 }}>
+                  Tải về bản sao đầy đủ hồ sơ tài khoản, lịch sử đồng ý và tiến độ học tập (JSON).
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={onExportPersonalData}>
+                Xuất dữ liệu cá nhân (JSON)
+              </button>
+            </div>
+
+            {activeAccount.uid !== DEFAULT_ADMIN_UID && (
+              <div className="check-row">
+                <div>
+                  <strong style={{ color: 'var(--seal)' }}>Quyền yêu cầu xóa vĩnh viễn tài khoản &amp; dữ liệu</strong>
+                  <div className="page-meta" style={{ margin: 0 }}>
+                    Xóa lập tức thông tin định danh và toàn bộ lịch sử học trên thiết bị này. Không thể hoàn tác.
+                  </div>
+                </div>
+                {!confirmDeleteSelf ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setConfirmDeleteSelf(true)}
+                  >
+                    Xóa tài khoản của tôi
+                  </button>
+                ) : (
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={handleDeleteOwnAccount}
+                    >
+                      Xác nhận xóa vĩnh viễn
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setConfirmDeleteSelf(false)}
+                    >
+                      Hủy
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {errorMsg && <div className="notice notice-err">{errorMsg}</div>}
+            {infoMsg && <div className="notice notice-ok">{infoMsg}</div>}
+          </section>
+        </div>
       ) : (
         <div className="split-2">
           <section className="band stack-md">
-            <div className="row" role="tablist" aria-label="Chọn đăng ký hoặc đăng nhập">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'register'}
-                className={`btn btn-sm ${mode === 'register' ? 'btn-primary' : ''}`}
-                onClick={() => {
-                  setMode('register');
-                  setErrorMsg('');
-                }}
-              >
-                Đăng ký tài khoản mới
-              </button>
+            <div className="row" role="tablist" aria-label="Chọn đăng nhập hoặc đăng ký">
               <button
                 type="button"
                 role="tab"
@@ -193,83 +332,30 @@ export function AuthView({ activeAccount, onAuthChange, onNavigate }: AuthViewPr
                 onClick={() => {
                   setMode('login');
                   setErrorMsg('');
+                  setInfoMsg('');
                 }}
               >
-                Đăng nhập
+                Đăng nhập tài khoản
               </button>
-            </div>
-
-            {mode === 'register' && (
-              <div className="consent-box stack-sm">
-                <label className="check-label" htmlFor="privacy-consent-checkbox">
-                  <input
-                    id="privacy-consent-checkbox"
-                    type="checkbox"
-                    checked={consentAccepted}
-                    onChange={(e) => setConsentAccepted(e.target.checked)}
-                  />
-                  <span>
-                    Tôi đã đọc và đồng ý với{' '}
-                    <a
-                      href="?tab=privacy"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        onNavigate('privacy');
-                      }}
-                    >
-                      Chính sách bảo mật &amp; Thỏa thuận người dùng ({PRIVACY_POLICY_VERSION})
-                    </a>
-                    . <strong style={{ color: 'var(--seal)' }}>(Bắt buộc trước khi đăng ký)</strong>
-                  </span>
-                </label>
-                <details>
-                  <summary style={{ cursor: 'pointer', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-                    Tóm tắt cam kết bảo mật dữ liệu
-                  </summary>
-                  <p className="page-meta" style={{ marginTop: 6 }}>
-                    Chúng tôi chỉ lưu tên hiển thị, email, tiến độ học HSK 1–6, điểm thi thử và mốc thời gian truy cập để phục vụ thống kê và xếp hạng học tập. Không bán dữ liệu cho bên thứ ba; bạn có quyền xuất JSON hoặc xóa dữ liệu bất kỳ lúc nào.
-                  </p>
-                </details>
-              </div>
-            )}
-
-            <div className="stack-sm">
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ flex: '1 1 200px' }}
-                  disabled={busy || (mode === 'register' && !consentAccepted)}
-                  onClick={() => handleOAuth('google')}
-                >
-                  <GoogleMark />
-                  {mode === 'register' ? 'Đăng ký bằng Google' : 'Đăng nhập bằng Google'}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ flex: '1 1 200px' }}
-                  disabled={busy || (mode === 'register' && !consentAccepted)}
-                  onClick={() => handleOAuth('apple')}
-                >
-                  <AppleMark />
-                  {mode === 'register' ? 'Đăng ký bằng Apple' : 'Đăng nhập bằng Apple'}
-                </button>
-              </div>
-
-              {!firebaseReady && (
-                <div className="notice notice-warn">
-                  <strong>Trạng thái Google / Apple OAuth:</strong> Bản tĩnh GitHub Pages hiện chưa gắn khóa Firebase dự án của bạn, nên hai nút Google/Apple đang chờ cấu hình biến môi trường{' '}
-                  <code>VITE_FIREBASE_API_KEY</code>, <code>VITE_FIREBASE_AUTH_DOMAIN</code>,{' '}
-                  <code>VITE_FIREBASE_PROJECT_ID</code> trong GitHub Secrets. Bạn có thể đăng ký ngay bằng Email bên dưới để dùng đầy đủ tính năng xếp hạng và theo dõi hoạt động.
-                </div>
-              )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={`btn btn-sm ${mode === 'register' ? 'btn-primary' : ''}`}
+                onClick={() => {
+                  setMode('register');
+                  setErrorMsg('');
+                  setInfoMsg('');
+                }}
+              >
+                Đăng ký học viên mới
+              </button>
             </div>
 
             <form className="stack-md" onSubmit={handleEmailSubmit} noValidate>
               {mode === 'register' && (
                 <div className="field">
-                  <label htmlFor="auth-name">Tên hiển thị</label>
+                  <label htmlFor="auth-name">Họ tên / Tên hiển thị *</label>
                   <input
                     id="auth-name"
                     type="text"
@@ -277,13 +363,13 @@ export function AuthView({ activeAccount, onAuthChange, onNavigate }: AuthViewPr
                     className="input"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Ví dụ: Minh Hằng"
+                    placeholder="Ví dụ: Nguyễn Minh Hằng"
                   />
                 </div>
               )}
 
               <div className="field">
-                <label htmlFor="auth-email">Địa chỉ Email</label>
+                <label htmlFor="auth-email">Địa chỉ Email *</label>
                 <input
                   id="auth-email"
                   type="email"
@@ -296,16 +382,155 @@ export function AuthView({ activeAccount, onAuthChange, onNavigate }: AuthViewPr
               </div>
 
               <div className="field">
-                <label htmlFor="auth-password">Mật khẩu (tối thiểu 6 ký tự)</label>
+                <div className="row-between">
+                  <label htmlFor="auth-password">
+                    Mật khẩu {mode === 'register' ? '(tối thiểu 8 ký tự, gồm chữ và số) *' : '*'}
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ padding: '2px 8px', fontSize: '0.78rem' }}
+                    onClick={() => setShowPassword((v) => !v)}
+                  >
+                    {showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  </button>
+                </div>
                 <input
                   id="auth-password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                   className="input"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'register' ? 'Ví dụ: HocHSK2026!' : 'Nhập mật khẩu của bạn'}
                 />
+                {mode === 'register' && password.length > 0 && (
+                  <div className="row-between" style={{ marginTop: 2 }}>
+                    <span className="page-meta" style={{ margin: 0 }}>
+                      Độ mạnh mật khẩu: <strong>{pwStrength.label}</strong>
+                    </span>
+                    <span className={`tag ${pwStrength.meetsPolicy ? 'tag-jade' : 'tag-ochre'}`}>
+                      {pwStrength.meetsPolicy ? 'Đạt chuẩn bảo mật' : 'Cần ≥8 ký tự gồm chữ & số'}
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {mode === 'register' && (
+                <div className="field">
+                  <label htmlFor="auth-confirm-password">Xác nhận lại mật khẩu *</label>
+                  <input
+                    id="auth-confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    className="input"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Nhập lại chính xác mật khẩu"
+                  />
+                </div>
+              )}
+
+              {/* Strict Vietnam Legal Opt-In Consent Block (Un-ticked by default) */}
+              {mode === 'register' ? (
+                <div className="consent-box stack-sm">
+                  <strong style={{ fontSize: '0.92rem' }}>
+                    Thỏa thuận pháp lý &amp; Bảo vệ dữ liệu cá nhân (Không đánh dấu sẵn theo Luật 91/2025/QH15)
+                  </strong>
+
+                  <label className="check-label" htmlFor="consent-terms">
+                    <input
+                      id="consent-terms"
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => setTermsAccepted(e.target.checked)}
+                    />
+                    <span>
+                      <strong>[Bắt buộc]</strong> Tôi đã đọc và đồng ý với{' '}
+                      <a
+                        href="?tab=privacy"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigate('privacy');
+                        }}
+                      >
+                        Điều khoản sử dụng &amp; Quy chế hoạt động ({TERMS_OF_SERVICE_VERSION})
+                      </a>
+                      , cam kết tuân thủ quy định sử dụng dịch vụ mạng tại Việt Nam (NĐ 147/2024/NĐ-CP).
+                    </span>
+                  </label>
+
+                  <label className="check-label" htmlFor="consent-privacy">
+                    <input
+                      id="consent-privacy"
+                      type="checkbox"
+                      checked={dataConsentAccepted}
+                      onChange={(e) => setDataConsentAccepted(e.target.checked)}
+                    />
+                    <span>
+                      <strong>[Bắt buộc]</strong> Tôi tự nguyện đồng ý để <strong>butmacHSK.io</strong> thu thập và xử lý dữ liệu cá nhân cơ bản (tên hiển thị, email, tiến độ học, kết quả thi thử) đúng mục đích nêu tại{' '}
+                      <a
+                        href="?tab=privacy"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigate('privacy');
+                        }}
+                      >
+                        Chính sách bảo vệ dữ liệu cá nhân ({PRIVACY_POLICY_VERSION})
+                      </a>{' '}
+                      theo Luật BVDLCN 91/2025/QH15 &amp; NĐ 13/2023/NĐ-CP.
+                    </span>
+                  </label>
+
+                  <label className="check-label" htmlFor="consent-age">
+                    <input
+                      id="consent-age"
+                      type="checkbox"
+                      checked={ageConfirmed}
+                      onChange={(e) => setAgeConfirmed(e.target.checked)}
+                    />
+                    <span>
+                      <strong>[Bắt buộc]</strong> Tôi xác nhận từ đủ <strong>16 tuổi trở lên</strong> hoặc đã có sự đồng ý của cha mẹ/người giám hộ hợp pháp theo quy định bảo vệ dữ liệu cá nhân trẻ em tại Việt Nam.
+                    </span>
+                  </label>
+
+                  <label className="check-label" htmlFor="consent-marketing">
+                    <input
+                      id="consent-marketing"
+                      type="checkbox"
+                      checked={marketingOptIn}
+                      onChange={(e) => setMarketingOptIn(e.target.checked)}
+                    />
+                    <span>
+                      <em>[Tùy chọn]</em> Đồng ý nhận nhắc nhở lịch ôn thi và thông báo cập nhật đề thi mới (có thể rút lại bất kỳ lúc nào).
+                    </span>
+                  </label>
+                </div>
+              ) : (
+                <div className="consent-box stack-sm">
+                  <label className="check-label" htmlFor="login-policy-confirm">
+                    <input
+                      id="login-policy-confirm"
+                      type="checkbox"
+                      checked={loginPolicyConfirmed}
+                      onChange={(e) => setLoginPolicyConfirmed(e.target.checked)}
+                    />
+                    <span>
+                      Tôi xác nhận tiếp tục tuân thủ{' '}
+                      <a
+                        href="?tab=privacy"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigate('privacy');
+                        }}
+                      >
+                        Điều khoản sử dụng &amp; Chính sách bảo vệ dữ liệu cá nhân ({PRIVACY_POLICY_VERSION})
+                      </a>{' '}
+                      khi đăng nhập vào hệ thống <strong>butmacHSK.io</strong>.
+                    </span>
+                  </label>
+                </div>
+              )}
 
               {errorMsg && (
                 <div className="notice notice-err" role="alert">
@@ -318,30 +543,96 @@ export function AuthView({ activeAccount, onAuthChange, onNavigate }: AuthViewPr
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={busy || (mode === 'register' && !consentAccepted)}
+                  style={{ width: '100%' }}
+                  disabled={
+                    busy ||
+                    (mode === 'register' ? !allMandatoryRegisterConsents : !loginPolicyConfirmed)
+                  }
                 >
-                  {mode === 'register' ? 'Tạo tài khoản học tập' : 'Đăng nhập bằng Email'}
+                  {mode === 'register'
+                    ? 'Xác nhận thỏa thuận & Tạo tài khoản'
+                    : 'Xác nhận & Đăng nhập bằng Email'}
                 </button>
               </div>
             </form>
+
+            <div className="stack-sm" style={{ paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
+              <span className="page-meta" style={{ margin: 0 }}>
+                Hoặc xác thực nhanh qua OAuth (áp dụng cùng yêu cầu xác nhận thỏa thuận phía trên):
+              </span>
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ flex: '1 1 180px' }}
+                  disabled={
+                    busy ||
+                    (mode === 'register' ? !allMandatoryRegisterConsents : !loginPolicyConfirmed)
+                  }
+                  onClick={() => handleOAuth('google')}
+                >
+                  <GoogleMark />
+                  {mode === 'register' ? 'Đăng ký Google' : 'Đăng nhập Google'}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ flex: '1 1 180px' }}
+                  disabled={
+                    busy ||
+                    (mode === 'register' ? !allMandatoryRegisterConsents : !loginPolicyConfirmed)
+                  }
+                  onClick={() => handleOAuth('apple')}
+                >
+                  <AppleMark />
+                  {mode === 'register' ? 'Đăng ký Apple' : 'Đăng nhập Apple'}
+                </button>
+              </div>
+              {!firebaseReady && (
+                <div className="notice notice-warn">
+                  <strong>OAuth Google/Apple:</strong> Đang chờ gắn biến môi trường Firebase (<code>VITE_FIREBASE_*</code>) cho tên miền <code>butmachsk.io</code>. Đăng nhập/đăng ký bằng Email hoạt động đầy đủ ngay lập tức (bao gồm tài khoản Quản trị viên).
+                </div>
+              )}
+            </div>
           </section>
 
-          <aside className="band stack-md">
-            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>
-              Hướng dẫn bật Google &amp; Apple thật (Firebase)
-            </h2>
-            <p className="page-meta" style={{ margin: 0 }}>
-              Mã nguồn đã tích hợp sẵn Firebase Auth (`GoogleAuthProvider`, `OAuthProvider('apple.com')`) và Cloud Firestore. Để kích hoạt cho toàn bộ người học trên link GitHub Pages:
-            </p>
-            <ol style={{ margin: 0, paddingLeft: 20, fontSize: '0.92rem' }} className="stack-sm">
-              <li>Tạo dự án miễn phí trên Firebase Console và bật Sign-in providers: Google và Apple.</li>
-              <li>Thêm tên miền <code>hieu1498nd-ux.github.io</code> vào mục Authorized domains của Firebase Auth.</li>
-              <li>
-                Vào GitHub Repo → Settings → Secrets and variables → Actions, thêm 4 biến:{' '}
-                <code>VITE_FIREBASE_API_KEY</code>, <code>VITE_FIREBASE_AUTH_DOMAIN</code>,{' '}
-                <code>VITE_FIREBASE_PROJECT_ID</code>, <code>VITE_FIREBASE_APP_ID</code> rồi chạy lại workflow Deploy.
-              </li>
-            </ol>
+          <aside className="stack-md">
+            <section className="band stack-sm">
+              <h2 style={{ margin: 0, fontSize: '1.08rem' }}>
+                Cam kết tuân thủ pháp luật Việt Nam
+              </h2>
+              <ul style={{ margin: 0, paddingLeft: 20, fontSize: '0.9rem' }} className="stack-sm">
+                <li>
+                  <strong>Sự đồng ý rõ ràng (Opt-in):</strong> Không đánh dấu sẵn ô đồng ý; tách biệt hoàn toàn giữa điều khoản thiết yếu và thông báo tùy chọn theo <em>Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15</em> và <em>Nghị định 13/2023/NĐ-CP</em>.
+                </li>
+                <li>
+                  <strong>Thu thập tối thiểu:</strong> Chỉ ghi nhận tên hiển thị, email, bằng chứng đồng ý và tiến độ học HSK — không thu thập CCCD, vị trí GPS hay dữ liệu sinh trắc học.
+                </li>
+                <li>
+                  <strong>Bảo vệ mật khẩu:</strong> Băm mật khẩu bằng <code>SHA-256</code> kèm mã muối riêng theo từng tài khoản, không lưu mật khẩu dạng văn bản thuần.
+                </li>
+                <li>
+                  <strong>Toàn quyền kiểm soát:</strong> Học viên có quyền xem, xuất JSON, rút lại đồng ý thông báo hoặc xóa vĩnh viễn tài khoản ngay trong hồ sơ.
+                </li>
+              </ul>
+            </section>
+
+            <section className="band stack-sm">
+              <h2 style={{ margin: 0, fontSize: '1.08rem' }}>
+                Cấu hình Firebase OAuth cho tên miền butmacHSK.io
+              </h2>
+              <ol style={{ margin: 0, paddingLeft: 20, fontSize: '0.9rem' }} className="stack-sm">
+                <li>Bật Google &amp; Apple trong Firebase Console → Authentication → Sign-in method.</li>
+                <li>
+                  Thêm tên miền <code>butmachsk.io</code> và <code>www.butmachsk.io</code> vào mục Authorized domains.
+                </li>
+                <li>
+                  Cấu hình 4 biến Secrets (<code>VITE_FIREBASE_API_KEY</code>,{' '}
+                  <code>VITE_FIREBASE_AUTH_DOMAIN</code>, <code>VITE_FIREBASE_PROJECT_ID</code>,{' '}
+                  <code>VITE_FIREBASE_APP_ID</code>) trên hệ thống triển khai.
+                </li>
+              </ol>
+            </section>
           </aside>
         </div>
       )}
