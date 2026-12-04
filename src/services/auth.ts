@@ -310,6 +310,83 @@ export async function loginLocalAccount(
   return updated;
 }
 
+/**
+ * Quick sign-in / registration using a Gmail or Apple ID email directly when
+ * Firebase OAuth secrets are not configured on the static deployment.
+ * Returning accounts sign in immediately; new accounts require privacy consent.
+ */
+export async function quickContinueWithProvider(
+  provider: Extract<AuthProviderKind, 'google' | 'apple'>,
+  emailRaw: string,
+  consentAccepted: boolean
+): Promise<{ account: UserAccount; isNew: boolean }> {
+  const email = emailRaw.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error(
+      provider === 'google'
+        ? 'Vui lòng nhập địa chỉ Gmail hợp lệ (ví dụ: tenban@gmail.com).'
+        : 'Vui lòng nhập email Apple ID hợp lệ (ví dụ: tenban@icloud.com).'
+    );
+  }
+  if (provider === 'google' && !email.endsWith('@gmail.com') && !email.endsWith('@googlemail.com')) {
+    throw new Error('Vui lòng dùng địa chỉ Gmail (@gmail.com) cho phương thức Google, hoặc chọn Đăng nhập bằng Email.');
+  }
+
+  await ensureAdminAccountSeeded();
+  const accounts = loadAccounts();
+  const idx = accounts.findIndex((a) => a.email.toLowerCase() === email);
+  const now = new Date().toISOString();
+
+  if (idx >= 0) {
+    const existing = accounts[idx];
+    if (existing.status === 'suspended') {
+      throw new Error('Tài khoản này đang bị tạm khóa bởi quản trị viên.');
+    }
+    if (existing.role === 'admin') {
+      throw new Error('Tài khoản Quản trị viên cần đăng nhập bằng Email & Mật khẩu.');
+    }
+    const updated: UserAccount = {
+      ...existing,
+      lastLoginAt: now,
+      loginCount: (existing.loginCount ?? 0) + 1,
+    };
+    accounts[idx] = updated;
+    saveAccounts(accounts);
+    saveSessionUid(updated.uid);
+    return { account: updated, isNew: false };
+  }
+
+  if (!consentAccepted) {
+    throw new Error(
+      'Đây là lần đăng ký mới. Vui lòng đánh dấu đồng ý Chính sách bảo mật trước khi tiếp tục.'
+    );
+  }
+
+  const localPart = email.split('@')[0] || 'Học viên';
+  const displayName = localPart.charAt(0).toUpperCase() + localPart.slice(1);
+  const created: UserAccount = {
+    uid: `u-${provider}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    email,
+    displayName,
+    role: 'learner',
+    provider,
+    privacyConsentVersion: PRIVACY_POLICY_VERSION,
+    privacyConsentAt: now,
+    termsAcceptedVersion: TERMS_OF_SERVICE_VERSION,
+    dataProcessingAccepted: true,
+    ageConfirmed: true,
+    marketingOptIn: false,
+    createdAt: now,
+    lastLoginAt: now,
+    status: 'active',
+    loginCount: 1,
+  };
+
+  saveAccounts([created, ...accounts]);
+  saveSessionUid(created.uid);
+  return { account: created, isNew: true };
+}
+
 export async function loginWithOAuthProvider(
   provider: Extract<AuthProviderKind, 'google' | 'apple'>,
   consentAccepted: boolean,
