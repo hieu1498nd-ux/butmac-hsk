@@ -390,7 +390,7 @@ export function App() {
 
   const handleExportPersonalData = () => {
     const payload = {
-      domain: 'https://butmachsk.io',
+      domain: 'https://butmachsk.vercel.app',
       exportedAt: new Date().toISOString(),
       account: activeAccount ? { ...activeAccount, passwordHash: '[REDACTED]' } : null,
       studyStore: store,
@@ -527,7 +527,7 @@ export function App() {
             <div>
               <div className="brand-title">Bút Mặc HSK</div>
               <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', fontWeight: 500 }}>
-                butmacHSK.io
+                butmachsk.vercel.app
               </div>
             </div>
           </a>
@@ -809,7 +809,7 @@ export function App() {
         <aside className="cookie-banner" role="dialog" aria-label="Thông báo Cookie và lưu trữ dữ liệu">
           <div className="cookie-banner-inner">
             <div style={{ flex: '1 1 380px' }}>
-              <strong>Thông báo Lưu trữ &amp; Bảo vệ Dữ liệu Cá nhân (butmacHSK.io)</strong>
+              <strong>Thông báo Lưu trữ &amp; Bảo vệ Dữ liệu Cá nhân (butmachsk.vercel.app)</strong>
               <p className="page-meta" style={{ margin: '3px 0 0' }}>
                 Tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 &amp; NĐ 13/2023/NĐ-CP: Website dùng lưu trữ trình duyệt để lưu tiến độ học và thống kê phiên. Xem{' '}
                 <a
@@ -847,7 +847,7 @@ export function App() {
       <footer className="app-footer">
         <div className="footer-inner">
           <span>
-            <strong>butmacHSK.io</strong> (Bút Mặc HSK · 笔墨 HSK) — HSK 3.0 Cấp 1–4 (《新HSK教程》) &amp; HSK 2.0 Cấp 5–6 ({HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ · 24 đề thi thử).
+            <strong>butmachsk.vercel.app</strong> (Bút Mặc HSK · 笔墨 HSK) — HSK 3.0 Cấp 1–4 (《新HSK教程》) &amp; HSK 2.0 Cấp 5–6 ({HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ · 24 đề thi thử).
           </span>
           <div className="row" style={{ gap: 14 }}>
             <a

@@ -15,7 +15,7 @@ export function PrivacyView({ onNavigate }: PrivacyViewProps) {
         <div>
           <h1>Chính sách Bảo vệ Dữ liệu Cá nhân &amp; Điều khoản Sử dụng</h1>
           <p className="page-meta">
-            Áp dụng cho website <strong>butmacHSK.io</strong> · Phiên bản:{' '}
+            Áp dụng cho website <strong>butmachsk.vercel.app</strong> · Phiên bản:{' '}
             <strong>{PRIVACY_POLICY_VERSION}</strong> · Hiệu lực từ: 04/12/2026
           </p>
         </div>
@@ -62,7 +62,7 @@ export function PrivacyView({ onNavigate }: PrivacyViewProps) {
               Điều 1. Chủ thể kiểm soát &amp; Đầu mối bảo vệ dữ liệu cá nhân (DPO)
             </h2>
             <p style={{ margin: 0 }}>
-              Nền tảng học tiếng Trung trực tuyến <strong>Bút Mặc HSK (butmacHSK.io)</strong> là Bên Kiểm soát và Xử lý dữ liệu cá nhân đối với thông tin do người dùng cung cấp khi đăng ký, đăng nhập và học tập. Mọi yêu cầu thực hiện quyền chủ thể dữ liệu, khiếu nại hoặc báo cáo sự cố an toàn thông tin vui lòng gửi về đầu mối phụ trách bảo vệ dữ liệu: <code>privacy@butmachsk.io</code> (tiếp nhận và phản hồi trong vòng <strong>72 giờ</strong>).
+              Nền tảng học tiếng Trung trực tuyến <strong>Bút Mặc HSK (butmachsk.vercel.app)</strong> là Bên Kiểm soát và Xử lý dữ liệu cá nhân đối với thông tin do người dùng cung cấp khi đăng ký, đăng nhập và học tập. Mọi yêu cầu thực hiện quyền chủ thể dữ liệu, khiếu nại hoặc báo cáo sự cố an toàn thông tin vui lòng gửi về đầu mối phụ trách bảo vệ dữ liệu: <code>privacy@butmachsk.io</code> (tiếp nhận và phản hồi trong vòng <strong>72 giờ</strong>).
             </p>
           </section>
 
@@ -111,7 +111,7 @@ export function PrivacyView({ onNavigate }: PrivacyViewProps) {
               Điều 5. Quyền của chủ thể dữ liệu cá nhân (11 quyền theo pháp luật Việt Nam)
             </h2>
             <p style={{ margin: 0 }}>
-              Người dùng trên <strong>butmacHSK.io</strong> được đảm bảo đầy đủ các quyền sau: (1) Quyền được biết; (2) Quyền đồng ý; (3) Quyền truy cập, xem và chỉnh sửa dữ liệu; (4) Quyền rút lại sự đồng ý; (5) Quyền xóa dữ liệu; (6) Quyền hạn chế xử lý dữ liệu; (7) Quyền cung cấp dữ liệu (xuất tệp JSON trực tiếp); (8) Quyền phản đối xử lý dữ liệu; (9) Quyền khiếu nại, tố cáo, khởi kiện; (10) Quyền yêu cầu bồi thường thiệt hại; (11) Quyền tự bảo vệ.
+              Người dùng trên <strong>butmachsk.vercel.app</strong> được đảm bảo đầy đủ các quyền sau: (1) Quyền được biết; (2) Quyền đồng ý; (3) Quyền truy cập, xem và chỉnh sửa dữ liệu; (4) Quyền rút lại sự đồng ý; (5) Quyền xóa dữ liệu; (6) Quyền hạn chế xử lý dữ liệu; (7) Quyền cung cấp dữ liệu (xuất tệp JSON trực tiếp); (8) Quyền phản đối xử lý dữ liệu; (9) Quyền khiếu nại, tố cáo, khởi kiện; (10) Quyền yêu cầu bồi thường thiệt hại; (11) Quyền tự bảo vệ.
             </p>
           </section>
 
@@ -133,7 +133,7 @@ export function PrivacyView({ onNavigate }: PrivacyViewProps) {
               Điều 1. Phạm vi dịch vụ &amp; Chấp nhận điều khoản
             </h2>
             <p style={{ margin: 0 }}>
-              <strong>Bút Mặc HSK (butmacHSK.io)</strong> cung cấp công cụ tự học tiếng Trung trực tuyến (từ vựng chuẩn HSK 3.0 &amp; 2.0, ngữ pháp, đọc hiểu, luyện viết giấy ô vuông, nghe nói và phòng thi thử mô phỏng). Bằng việc đánh dấu đồng ý khi đăng ký hoặc đăng nhập, người dùng xác lập thỏa thuận điện tử có giá trị ràng buộc theo Luật Giao dịch điện tử số 20/2023/QH15.
+              <strong>Bút Mặc HSK (butmachsk.vercel.app)</strong> cung cấp công cụ tự học tiếng Trung trực tuyến (từ vựng chuẩn HSK 3.0 &amp; 2.0, ngữ pháp, đọc hiểu, luyện viết giấy ô vuông, nghe nói và phòng thi thử mô phỏng). Bằng việc đánh dấu đồng ý khi đăng ký hoặc đăng nhập, người dùng xác lập thỏa thuận điện tử có giá trị ràng buộc theo Luật Giao dịch điện tử số 20/2023/QH15.
             </p>
           </section>
 
@@ -164,7 +164,7 @@ export function PrivacyView({ onNavigate }: PrivacyViewProps) {
               Điều 4. Quyền sở hữu trí tuệ &amp; Miễn trừ trách nhiệm thi cử
             </h2>
             <ul style={{ margin: 0, paddingLeft: 20 }}>
-              <li>Giao diện, mã nguồn, hệ thống luyện viết 方格纸 và bộ bài tập biên soạn trên <strong>butmacHSK.io</strong> được bảo hộ theo Luật Sở hữu trí tuệ. Các bộ từ điển nguồn mở (CC-CEDICT, complete-hsk-vocabulary, hanviet-pinyin-wordlist) được ghi nhận nguồn đầy đủ theo giấy phép MIT / CC BY-SA 4.0.</li>
+              <li>Giao diện, mã nguồn, hệ thống luyện viết 方格纸 và bộ bài tập biên soạn trên <strong>butmachsk.vercel.app</strong> được bảo hộ theo Luật Sở hữu trí tuệ. Các bộ từ điển nguồn mở (CC-CEDICT, complete-hsk-vocabulary, hanviet-pinyin-wordlist) được ghi nhận nguồn đầy đủ theo giấy phép MIT / CC BY-SA 4.0.</li>
               <li>Các đề thi thử trên website mang tính chất <strong>mô phỏng ôn luyện</strong> theo khung chuẩn HSK 2.0 và HSK 3.0, không thay thế chứng chỉ chính thức do Trung tâm Hợp tác Giao lưu Ngôn ngữ giữa Trung Quốc và Nước ngoài (CLEC / CTI) cấp.</li>
             </ul>
           </section>

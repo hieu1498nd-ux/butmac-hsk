@@ -178,14 +178,17 @@ describe('chinese study utilities', () => {
     expect(DEFAULT_ADMIN_EMAIL).toBe('admin@butmachsk.io');
   });
 
-  it('configures custom domain butmacHSK.io without GitHub username in web links', () => {
-    const cname = fs.readFileSync(path.resolve(process.cwd(), 'public', 'CNAME'), 'utf8').trim();
-    expect(cname).toBe('butmachsk.io');
+  it('configures Vercel deployment for butmachsk.vercel.app without GitHub username in web links', () => {
+    const vercelCfg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8')
+    ) as { framework: string; outputDirectory: string };
+    expect(vercelCfg.framework).toBe('vite');
+    expect(vercelCfg.outputDirectory).toBe('dist');
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    expect(html).toContain('https://butmachsk.io/');
+    expect(html).toContain('https://butmachsk.vercel.app/');
     expect(html).not.toContain('hieu1498nd-ux');
     const readme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
-    expect(readme).toContain('butmacHSK.io');
+    expect(readme).toContain('butmachsk.vercel.app');
     expect(readme).not.toContain('hieu1498nd-ux.github.io');
   });
 

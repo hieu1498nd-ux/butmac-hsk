@@ -82,7 +82,7 @@ export function AdminView({
           <div>
             <h1>Khu vực Quản trị Website (Admin Only)</h1>
             <p className="page-meta">
-              Trang này được bảo vệ theo cơ chế phân quyền vai trò (RBAC) trên butmacHSK.io.
+              Trang này được bảo vệ theo cơ chế phân quyền vai trò (RBAC) trên butmachsk.vercel.app.
             </p>
           </div>
         </div>
@@ -200,7 +200,7 @@ export function AdminView({
 
   const handleExportSystemReport = () => {
     const payload = {
-      domain: 'https://butmachsk.io',
+      domain: 'https://butmachsk.vercel.app',
       exportedAt: new Date().toISOString(),
       exportedBy: activeAccount?.email,
       summary: {
@@ -250,7 +250,7 @@ export function AdminView({
         <div>
           <div className="row" style={{ marginBottom: 4 }}>
             <span className="tag tag-seal">QUẢN TRỊ HỆ THỐNG</span>
-            <span className="tag">butmacHSK.io</span>
+            <span className="tag">butmachsk.vercel.app</span>
           </div>
           <h1>Bảng Quản trị Website &amp; Dữ liệu Người dùng</h1>
           <p className="page-meta">
@@ -302,7 +302,7 @@ export function AdminView({
         </dl>
 
         <BarChartSvg
-          title="Lưu lượng truy cập 14 ngày gần nhất (butmacHSK.io)"
+          title="Lưu lượng truy cập 14 ngày gần nhất (butmachsk.vercel.app)"
           unit="lượt"
           accent="jade"
           data={dailyBuckets.map((b) => ({

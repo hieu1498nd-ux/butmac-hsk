@@ -183,7 +183,7 @@ export function AuthView({
     <div className="stack-lg">
       <div className="page-head">
         <div>
-          <h1>Tài khoản &amp; Xác thực — butmacHSK.io</h1>
+          <h1>Tài khoản &amp; Xác thực — butmachsk.vercel.app</h1>
           <p className="page-meta">
             Thiết kế tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15, Nghị định 13/2023/NĐ-CP và Nghị định 147/2024/NĐ-CP của Việt Nam.
           </p>
@@ -468,7 +468,7 @@ export function AuthView({
                       onChange={(e) => setDataConsentAccepted(e.target.checked)}
                     />
                     <span>
-                      <strong>[Bắt buộc]</strong> Tôi tự nguyện đồng ý để <strong>butmacHSK.io</strong> thu thập và xử lý dữ liệu cá nhân cơ bản (tên hiển thị, email, tiến độ học, kết quả thi thử) đúng mục đích nêu tại{' '}
+                      <strong>[Bắt buộc]</strong> Tôi tự nguyện đồng ý để <strong>butmachsk.vercel.app</strong> thu thập và xử lý dữ liệu cá nhân cơ bản (tên hiển thị, email, tiến độ học, kết quả thi thử) đúng mục đích nêu tại{' '}
                       <a
                         href="?tab=privacy"
                         onClick={(e) => {
@@ -526,7 +526,7 @@ export function AuthView({
                       >
                         Điều khoản sử dụng &amp; Chính sách bảo vệ dữ liệu cá nhân ({PRIVACY_POLICY_VERSION})
                       </a>{' '}
-                      khi đăng nhập vào hệ thống <strong>butmacHSK.io</strong>.
+                      khi đăng nhập vào hệ thống <strong>butmachsk.vercel.app</strong>.
                     </span>
                   </label>
                 </div>
@@ -590,7 +590,7 @@ export function AuthView({
               </div>
               {!firebaseReady && (
                 <div className="notice notice-warn">
-                  <strong>OAuth Google/Apple:</strong> Đang chờ gắn biến môi trường Firebase (<code>VITE_FIREBASE_*</code>) cho tên miền <code>butmachsk.io</code>. Đăng nhập/đăng ký bằng Email hoạt động đầy đủ ngay lập tức (bao gồm tài khoản Quản trị viên).
+                  <strong>OAuth Google/Apple:</strong> Đang chờ gắn biến môi trường Firebase (<code>VITE_FIREBASE_*</code>) cho tên miền <code>butmachsk.vercel.app</code>. Đăng nhập/đăng ký bằng Email hoạt động đầy đủ ngay lập tức (bao gồm tài khoản Quản trị viên).
                 </div>
               )}
             </div>
@@ -619,12 +619,12 @@ export function AuthView({
 
             <section className="band stack-sm">
               <h2 style={{ margin: 0, fontSize: '1.08rem' }}>
-                Cấu hình Firebase OAuth cho tên miền butmacHSK.io
+                Cấu hình Firebase OAuth cho tên miền butmachsk.vercel.app
               </h2>
               <ol style={{ margin: 0, paddingLeft: 20, fontSize: '0.9rem' }} className="stack-sm">
                 <li>Bật Google &amp; Apple trong Firebase Console → Authentication → Sign-in method.</li>
                 <li>
-                  Thêm tên miền <code>butmachsk.io</code> và <code>www.butmachsk.io</code> vào mục Authorized domains.
+                  Thêm tên miền <code>butmachsk.vercel.app</code> vào mục Authorized domains.
                 </li>
                 <li>
                   Cấu hình 4 biến Secrets (<code>VITE_FIREBASE_API_KEY</code>,{' '}

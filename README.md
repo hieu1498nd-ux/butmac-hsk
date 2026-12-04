@@ -1,6 +1,6 @@
-# Bút Mặc HSK — `butmacHSK.io` (笔墨 HSK)
+# Bút Mặc HSK — `butmachsk.vercel.app` (笔墨 HSK)
 
-Website học trực tuyến chính thức: **https://butmacHSK.io** (`https://butmachsk.io`)
+Website học trực tuyến chính thức: **https://butmachsk.vercel.app**
 
 Nền tảng web tự học tiếng Trung chuẩn **HSK 3.0 (`《新HSK教程 1–4》` cho Cấp 1–4)** và **HSK 2.0 (cho Cấp 5–6)** với tổng **6.979 từ vựng**, tích hợp bộ thiết lập mục tiêu & gợi ý lộ trình trước mỗi phần học, câu đọc Nghe & Nói phóng to nổi bật, giấy ô vuông luyện viết `方格纸`, tập viết `米字格`, **24 đề thi thử mô phỏng (HSK 2.0 & HSK 3.0)**, hệ thống xác thực tuân thủ pháp luật Việt Nam và bảng Quản trị Admin.
 
@@ -34,14 +34,14 @@ node scripts/build-curriculum-db.mjs
 - **Tuân thủ pháp luật Việt Nam về Bảo vệ Dữ liệu Cá nhân**: Đối chiếu **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15**, **Nghị định 13/2023/NĐ-CP**, **Luật An ninh mạng 2018** và **Nghị định 147/2024/NĐ-CP** với 3 ô xác nhận chủ động (không tích sẵn), tách biệt tùy chọn nhận thông báo, Cookie Banner và quyền tự xuất/xóa dữ liệu.
 - **Phân quyền Quản trị viên (Admin RBAC)**: Trang **Quản trị Admin** riêng biệt cho phép quản lý người dùng, khóa/mở khóa, cấp/thu hồi quyền Admin, xuất dữ liệu JSON, đổi mật khẩu Admin và theo dõi nhật ký kiểm toán.
 
-## Cấu hình tên miền tùy chỉnh `butmacHSK.io`
+## Triển khai miễn phí trên Vercel (`https://butmachsk.vercel.app`)
 
-Tệp `public/CNAME` đã được cấu hình sẵn `butmachsk.io`. Để trỏ tên miền thật về GitHub Pages:
+Dự án đã được cấu hình sẵn tệp `vercel.json` (tối ưu Vite SPA, header bảo mật và cache dữ liệu từ vựng JSON):
 
-1. Đăng ký tên miền `butmachsk.io` (đã kiểm tra khả dụng trên WHOIS `.io`) tại nhà đăng ký tên miền (Cloudflare, Namecheap, Porkbun...).
-2. Cấu hình DNS bản ghi `A` trỏ về 4 IP GitHub Pages (`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`) và bản ghi `CNAME` cho `www` trỏ về `butmachsk.io`.
-3. Trong cài đặt Deploy Pages, nhập Custom domain `butmachsk.io` và bật **Enforce HTTPS**.
-4. Nếu kích hoạt Firebase Google/Apple OAuth, thêm `butmachsk.io` vào mục **Authorized domains** trên Firebase Console.
+1. Truy cập https://vercel.com/new và đăng nhập bằng tài khoản GitHub của bạn.
+2. Chọn Import repository `butmac-hsk`.
+3. Ở mục **Project Name**, đặt đúng tên **`butmachsk`** → Vercel tự động cấp đường dẫn miễn phí vĩnh viễn **`https://butmachsk.vercel.app`** kèm chứng chỉ HTTPS và tự động deploy lại mỗi khi bạn push code lên nhánh `main`.
+4. Nếu kích hoạt Firebase Google/Apple OAuth, thêm `butmachsk.vercel.app` vào mục **Authorized domains** trên Firebase Console và khai báo 4 biến `VITE_FIREBASE_*` trong **Project Settings → Environment Variables** của Vercel.
 
 ## Chạy cục bộ & Kiểm thử
 

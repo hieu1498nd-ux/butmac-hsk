@@ -348,7 +348,7 @@ export async function loginWithOAuthProvider(
   if (!consentAccepted || !termsAccepted || !ageConfirmed) {
     await signOutFirebase();
     throw new Error(
-      'Tài khoản này chưa đăng ký trên butmacHSK.io. Hãy chuyển sang tab Đăng ký và xác nhận đầy đủ thỏa thuận bảo mật trước.'
+      'Tài khoản này chưa đăng ký trên butmachsk.vercel.app. Hãy chuyển sang tab Đăng ký và xác nhận đầy đủ thỏa thuận bảo mật trước.'
     );
   }
 
