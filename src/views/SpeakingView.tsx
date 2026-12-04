@@ -16,6 +16,8 @@ interface SpeakingViewProps {
   level: HskLevel;
   store: StudyStore;
   showPinyin: boolean;
+  initialPromptId?: string;
+  onContextChange?: (label: string, itemId?: string) => void;
   onRecordSpeakingScore: (promptId: string, accuracy: number) => void;
 }
 
@@ -30,33 +32,92 @@ export function SpeakingView({
   level,
   store,
   showPinyin,
+  initialPromptId,
+  onContextChange,
   onRecordSpeakingScore,
 }: SpeakingViewProps) {
   const prompts = SPEAKING_PROMPTS.filter((p) => p.level === level);
-  const [selectedId, setSelectedId] = useState(prompts[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState(
+    (initialPromptId && prompts.some((p) => p.id === initialPromptId)
+      ? initialPromptId
+      : prompts[0]?.id) ?? ''
+  );
   const [rate, setRate] = useState(0.9);
   const [textSize, setTextSize] = useState<'md' | 'lg' | 'xl'>('lg');
   const [recording, setRecording] = useState(false);
+  const [playingTarget, setPlayingTarget] = useState<'prompt' | 'ref' | null>(null);
+  const [audioError, setAudioError] = useState('');
   const [transcript, setTranscript] = useState('');
   const [speechError, setSpeechError] = useState('');
   const [showRef, setShowRef] = useState(false);
   const recRef = useRef<{ stop: () => void } | null>(null);
 
   useEffect(() => {
-    setSelectedId(prompts[0]?.id ?? '');
+    const target =
+      (initialPromptId && prompts.some((p) => p.id === initialPromptId)
+        ? initialPromptId
+        : prompts[0]?.id) ?? '';
+    setSelectedId(target);
     setTranscript('');
     setSpeechError('');
+    setAudioError('');
     setShowRef(false);
     recRef.current?.stop();
     setRecording(false);
     stopSpeaking();
-  }, [level]);
+    setPlayingTarget(null);
+  }, [level, initialPromptId]);
+
+  useEffect(() => {
+    return () => {
+      recRef.current?.stop();
+      stopSpeaking();
+    };
+  }, []);
 
   const prompt = prompts.find((p) => p.id === selectedId) ?? prompts[0];
+
+  useEffect(() => {
+    if (prompt) onContextChange?.(prompt.title, prompt.id);
+  }, [prompt?.id]);
+
   if (!prompt) return null;
 
   const speechApiReady = canRecognizeZh();
   const similarity = scoreChineseSimilarity(transcript, prompt.referenceZh);
+
+  const playSegment = (text: string, customRate: number, target: 'prompt' | 'ref') => {
+    if (playingTarget === target) {
+      stopSpeaking();
+      setPlayingTarget(null);
+      return;
+    }
+    if (!canSpeakZh()) {
+      setAudioError('Trình duyệt hiện tại không hỗ trợ phát giọng đọc tiếng Trung (Web SpeechSynthesis).');
+      return;
+    }
+    // Stop mic recognition before speaking so audio output is not muted by mic capture
+    if (recording) {
+      recRef.current?.stop();
+      setRecording(false);
+    }
+    setAudioError('');
+    setPlayingTarget(target);
+    const ok = speakZh(text, {
+      rate: customRate,
+      onEnd: () => setPlayingTarget(null),
+      onError: (reason) => {
+        setPlayingTarget(null);
+        setAudioError(
+          `Không phát được đoạn đọc tiếng Trung (${reason}). Hãy kiểm tra loa thiết bị hoặc cài gói giọng đọc Chinese (zh-CN) trên Windows/Chrome.`
+        );
+      },
+    });
+    if (!ok) {
+      setPlayingTarget(null);
+      setAudioError('Không có nội dung đoạn văn để phát âm thanh.');
+    }
+  };
 
   const toggleRecording = () => {
     if (recording) {
@@ -68,6 +129,8 @@ export function SpeakingView({
       return;
     }
 
+    stopSpeaking();
+    setPlayingTarget(null);
     setSpeechError('');
     const rec = startZhRecognition({
       onTranscript: (text) => {
@@ -103,12 +166,12 @@ export function SpeakingView({
         <div>
           <h1>Nghe &amp; Nói chuẩn HSK / HSKK — Cấp độ HSK {level}</h1>
           <p className="page-meta">
-            Câu đọc hiển thị cỡ chữ lớn, nổi bật kèm phiên âm màu thanh điệu giúp bạn dễ nhìn, dễ đọc to và luyện phát âm chính xác.
+            Nghe trước trọn đoạn văn tiếng Trung theo từng câu rõ ràng, điều chỉnh tốc độ và thu âm đối chiếu độ khớp chữ Hán.
           </p>
         </div>
         <div className="row" role="group" aria-label="Điều chỉnh cỡ chữ câu đọc">
           <span className="page-meta" style={{ margin: 0 }}>
-            Cỡ chữ câu đọc:
+            Cỡ chữ:
           </span>
           {(
             [
@@ -140,10 +203,13 @@ export function SpeakingView({
             className={`btn ${p.id === prompt.id ? 'btn-primary' : ''}`}
             onClick={() => {
               recRef.current?.stop();
+              stopSpeaking();
+              setPlayingTarget(null);
               setRecording(false);
               setSelectedId(p.id);
               setTranscript('');
               setSpeechError('');
+              setAudioError('');
               setShowRef(false);
             }}
           >
@@ -153,15 +219,16 @@ export function SpeakingView({
         ))}
       </div>
 
-      {/* Prominent full-width reading & listening spotlight card */}
+      {/* Prominent full-width reading & listening spotlight */}
       <section
         className={`speaking-spotlight size-${textSize}`}
-        aria-label="Khung câu đọc nổi bật"
+        aria-label="Khung đoạn văn nghe và đọc nổi bật"
       >
         <div className="row-between">
           <div className="row">
             <span className="tag tag-seal">{KIND_LABELS[prompt.kind] ?? 'Luyện Nghe & Nói'}</span>
             {prompt.lessonRef && <span className="tag tag-slate">{prompt.lessonRef}</span>}
+            {playingTarget === 'prompt' && <span className="tag tag-jade">Đang phát đoạn mẫu…</span>}
           </div>
           <span className="tag">
             Chuẩn bị {prompt.prepSeconds}s · Nói {prompt.speakSeconds}s
@@ -178,20 +245,23 @@ export function SpeakingView({
 
         <p className="speaking-spotlight-vi">{prompt.promptVi}</p>
 
+        {audioError && <div className="notice notice-err">{audioError}</div>}
+
         <div className="row" style={{ paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
           <button
             type="button"
             className="btn btn-primary"
             disabled={!canSpeakZh()}
-            onClick={() => speakZh(prompt.audioZh, rate)}
+            onClick={() => playSegment(prompt.audioZh, rate, 'prompt')}
           >
-            <VolumeIcon size={17} /> Nghe câu đọc mẫu
+            <VolumeIcon size={17} />{' '}
+            {playingTarget === 'prompt' ? 'Dừng phát đoạn mẫu' : 'Nghe trước đoạn văn mẫu'}
           </button>
           <button
             type="button"
             className="btn"
             disabled={!canSpeakZh()}
-            onClick={() => speakZh(prompt.audioZh, 0.72)}
+            onClick={() => playSegment(prompt.audioZh, 0.72, 'prompt')}
           >
             <VolumeIcon size={16} /> Nghe chậm (0.72x)
           </button>
@@ -238,7 +308,7 @@ export function SpeakingView({
 
           {!speechApiReady && (
             <div className="notice notice-warn">
-              Trình duyệt hiện tại không có API nhận diện giọng nói. Bạn vẫn có thể gõ nội dung vừa nói vào ô bên dưới để chấm độ khớp chữ Hán.
+              Trình duyệt hiện tại không có API nhận diện giọng nói. Bạn vẫn có thể nghe đoạn mẫu và tự gõ câu trả lời vào ô bên dưới để chấm độ khớp chữ Hán.
             </div>
           )}
           {speechError && <div className="notice notice-err">{speechError}</div>}
@@ -293,9 +363,10 @@ export function SpeakingView({
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
-                  onClick={() => speakZh(prompt.referenceZh, rate)}
+                  onClick={() => playSegment(prompt.referenceZh, rate, 'ref')}
                 >
-                  <VolumeIcon size={14} /> Nghe mẫu
+                  <VolumeIcon size={14} />{' '}
+                  {playingTarget === 'ref' ? 'Dừng phát' : 'Nghe mẫu'}
                 </button>
               </div>
               <div className="zh speaking-ref-zh">{prompt.referenceZh}</div>

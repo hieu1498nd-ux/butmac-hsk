@@ -1,20 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GRAMMAR_BANK } from '../data/grammar';
 import type { HskLevel, StudyStore } from '../types';
 import { TonePinyin } from '../components/TonePinyin';
 import { VolumeIcon } from '../components/Icons';
-import { speakZh } from '../utils/speech';
+import { speakZh, stopSpeaking } from '../utils/speech';
 
 interface GrammarViewProps {
   level: HskLevel;
   store: StudyStore;
   showPinyin: boolean;
+  onContextChange?: (label: string, itemId?: string) => void;
   onMarkGrammarDone: (id: string) => void;
 }
 
-export function GrammarView({ level, store, showPinyin, onMarkGrammarDone }: GrammarViewProps) {
+export function GrammarView({
+  level,
+  store,
+  showPinyin,
+  onContextChange,
+  onMarkGrammarDone,
+}: GrammarViewProps) {
   const items = GRAMMAR_BANK.filter((g) => g.level === level);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const done = items.filter((g) => store.grammarDone[g.id]).length;
+    onContextChange?.(`Ngữ pháp HSK ${level} (${done}/${items.length} mẫu đã hoàn thành)`);
+  }, [level, items.length, store.grammarDone]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
 
   return (
     <div className="stack-lg">

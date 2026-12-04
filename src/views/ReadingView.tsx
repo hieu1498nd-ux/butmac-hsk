@@ -9,12 +9,25 @@ interface ReadingViewProps {
   level: HskLevel;
   store: StudyStore;
   showPinyin: boolean;
+  initialPassageId?: string;
+  onContextChange?: (label: string, itemId?: string) => void;
   onMarkReadingDone: (id: string) => void;
 }
 
-export function ReadingView({ level, store, showPinyin, onMarkReadingDone }: ReadingViewProps) {
+export function ReadingView({
+  level,
+  store,
+  showPinyin,
+  initialPassageId,
+  onContextChange,
+  onMarkReadingDone,
+}: ReadingViewProps) {
   const passages = READING_PASSAGES.filter((r) => r.level === level);
-  const [selectedId, setSelectedId] = useState(passages[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState(
+    (initialPassageId && passages.some((p) => p.id === initialPassageId)
+      ? initialPassageId
+      : passages[0]?.id) ?? ''
+  );
   const [localPinyin, setLocalPinyin] = useState(showPinyin);
   const [showTranslation, setShowTranslation] = useState(false);
   const [rate, setRate] = useState(0.95);
@@ -22,18 +35,33 @@ export function ReadingView({ level, store, showPinyin, onMarkReadingDone }: Rea
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    setSelectedId(passages[0]?.id ?? '');
+    const target =
+      (initialPassageId && passages.some((p) => p.id === initialPassageId)
+        ? initialPassageId
+        : passages[0]?.id) ?? '';
+    setSelectedId(target);
     setShowTranslation(false);
     setAnswers({});
     stopSpeaking();
     setIsPlaying(false);
-  }, [level]);
+  }, [level, initialPassageId]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
 
   useEffect(() => {
     setLocalPinyin(showPinyin);
   }, [showPinyin]);
 
   const passage = passages.find((p) => p.id === selectedId) ?? passages[0];
+
+  useEffect(() => {
+    if (passage) onContextChange?.(`${passage.titleZh} — ${passage.titleVi}`, passage.id);
+  }, [passage?.id]);
+
   if (!passage) return null;
 
   const fullZh = passage.sentences.map((s) => s.zh).join('');

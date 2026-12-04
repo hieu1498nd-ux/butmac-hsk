@@ -17,6 +17,8 @@ interface VocabViewProps {
   level: HskLevel;
   store: StudyStore;
   showPinyin: boolean;
+  initialLesson?: number;
+  onContextChange?: (label: string, itemId?: string) => void;
   onSetMastery: (vocabId: string, state: MasteryState) => void;
 }
 
@@ -28,11 +30,18 @@ const STATE_LABEL: Record<MasteryState, string> = {
 
 const PAGE_SIZE = 40;
 
-export function VocabView({ level, store, showPinyin, onSetMastery }: VocabViewProps) {
+export function VocabView({
+  level,
+  store,
+  showPinyin,
+  initialLesson,
+  onContextChange,
+  onSetMastery,
+}: VocabViewProps) {
   const { items: levelWords, loading, error, retry } = useLevelVocab(level);
   const [mode, setMode] = useState<'table' | 'flashcard'>('table');
   const [statusFilter, setStatusFilter] = useState<'all' | MasteryState>('all');
-  const [lessonFilter, setLessonFilter] = useState<number>(0); // 0 = all lessons
+  const [lessonFilter, setLessonFilter] = useState<number>(initialLesson ?? 0); // 0 = all lessons
   const [localQuery, setLocalQuery] = useState('');
   const [page, setPage] = useState(1);
   const [cardIndex, setCardIndex] = useState(0);
@@ -72,14 +81,22 @@ export function VocabView({ level, store, showPinyin, onSetMastery }: VocabViewP
   }, [filtered, safePage]);
 
   useEffect(() => {
-    setLessonFilter(0);
+    setLessonFilter(initialLesson ?? 0);
     setStatusFilter('all');
     setLocalQuery('');
     setPage(1);
     setCardIndex(0);
     setFlipped(false);
     setPracticeWord(null);
-  }, [level]);
+  }, [level, initialLesson]);
+
+  useEffect(() => {
+    const label =
+      lessonFilter > 0
+        ? `Từ vựng HSK ${level} · Bài ${lessonFilter} (${mode === 'flashcard' ? 'Thẻ lật' : 'Bảng từ'})`
+        : `Từ vựng HSK ${level} · Toàn bộ (${mode === 'flashcard' ? 'Thẻ lật' : `Trang ${page}`})`;
+    onContextChange?.(label, lessonFilter > 0 ? String(lessonFilter) : undefined);
+  }, [level, lessonFilter, mode, page]);
 
   useEffect(() => {
     setPage(1);

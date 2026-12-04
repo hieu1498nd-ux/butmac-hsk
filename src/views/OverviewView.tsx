@@ -2,21 +2,35 @@ import { LEVEL_META } from '../data/levels';
 import { countMasteredForLevel, HSK2_LESSON_COUNTS, HSK2_LEVEL_COUNTS } from '../data/vocabLoader';
 import { GRAMMAR_BANK } from '../data/grammar';
 import { READING_PASSAGES } from '../data/reading';
-import type { AppTab, HskLevel, StudyStore } from '../types';
+import type { AppTab, HskLevel, SavedPracticeSession, StudyStore, UserAccount } from '../types';
 import { daysUntil, todayIso } from '../utils/chinese';
 
 interface OverviewViewProps {
   level: HskLevel;
+  activeAccount: UserAccount | null;
   store: StudyStore;
   onNavigate: (tab: AppTab, level?: HskLevel) => void;
+  onResumePractice: (session: SavedPracticeSession) => void;
+  onRemoveSavedPractice: (sessionId: string) => void;
   onSetExamDate: (date: string, level: HskLevel) => void;
   onToggleDailyTask: (taskId: string) => void;
 }
 
+const PRACTICE_TAB_NAMES: Record<SavedPracticeSession['tab'], string> = {
+  vocab: 'Từ vựng',
+  grammar: 'Ngữ pháp',
+  reading: 'Đọc hiểu',
+  writing: 'Luyện viết',
+  speaking: 'Nghe & Nói',
+};
+
 export function OverviewView({
   level,
+  activeAccount,
   store,
   onNavigate,
+  onResumePractice,
+  onRemoveSavedPractice,
   onSetExamDate,
   onToggleDailyTask,
 }: OverviewViewProps) {
@@ -33,6 +47,7 @@ export function OverviewView({
   const readingDoneCount = levelReading.filter((r) => store.readingDone[r.id]).length;
   const levelWritings = store.savedWritings.filter((w) => w.level === level).length;
   const levelMocks = store.mockAttempts.filter((m) => m.level === level);
+  const savedSessions = store.savedPracticeSessions ?? [];
 
   const remaining = daysUntil(store.examDate);
 
@@ -44,14 +59,75 @@ export function OverviewView({
           <p className="page-meta">{meta.focusDescription}</p>
         </div>
         <div className="row">
-          <button type="button" className="btn btn-primary" onClick={() => onNavigate('writing')}>
-            Vào luyện viết ngay
+          <button type="button" className="btn btn-primary" onClick={() => onNavigate('vocab')}>
+            Bắt đầu học từ vựng
           </button>
-          <button type="button" className="btn" onClick={() => onNavigate('mock')}>
-            Mở phòng thi thử
-          </button>
+          {activeAccount ? (
+            <button type="button" className="btn" onClick={() => onNavigate('mock')}>
+              Mở phòng thi thử
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => onNavigate('auth')}>
+              Đăng nhập học viên để thi thử
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Point 2: Saved practice resume suggestions — ONLY for logged-in student/admin accounts */}
+      {activeAccount && savedSessions.length > 0 && (
+        <section className="band stack-md" aria-labelledby="resume-practice-heading">
+          <div className="row-between">
+            <div>
+              <h2 id="resume-practice-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
+                Gợi ý tiếp tục tiến trình luyện tập đã lưu
+              </h2>
+              <p className="page-meta" style={{ margin: '2px 0 0' }}>
+                Các buổi luyện tập bạn đã chọn lưu lại khi chuyển mục — bấm để quay lại đúng vị trí đang học dở.
+              </p>
+            </div>
+            <span className="tag tag-jade">{savedSessions.length} tiến trình</span>
+          </div>
+
+          <ul className="check-list">
+            {savedSessions.slice(0, 6).map((sess) => (
+              <li key={sess.id} className="check-row">
+                <div>
+                  <span className="tag tag-slate" style={{ marginRight: 8 }}>
+                    HSK {sess.level} · {PRACTICE_TAB_NAMES[sess.tab]}
+                  </span>
+                  <strong>{sess.label}</strong>
+                  <div className="page-meta" style={{ margin: '2px 0 0' }}>
+                    Đã lưu lúc {new Date(sess.savedAt).toLocaleString('vi-VN')}
+                  </div>
+                </div>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => onResumePractice(sess)}
+                  >
+                    Tiếp tục luyện tập
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onRemoveSavedPractice(sess.id)}
+                  >
+                    Xóa gợi ý
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!activeAccount && (
+        <div className="notice notice-warn">
+          Bạn đang học ở chế độ <strong>Khách</strong> (được luyện tập Từ vựng, Ngữ pháp, Đọc hiểu, Luyện viết, Nghe &amp; Nói). Đăng nhập tài khoản học viên để <strong>lưu tiến trình luyện tập dở, vào phòng thi thử đủ câu chuẩn Hanban, xem nhật ký học và theo dõi tiến độ</strong>.
+        </div>
+      )}
 
       <div className="split-2">
         <section className="band stack-md" aria-labelledby="today-plan-heading">
@@ -112,7 +188,9 @@ export function OverviewView({
                   Còn <strong>{remaining} ngày</strong> tới ngày thi {store.examDate} (HSK {store.examLevel}).
                 </>
               )}
-              {remaining === 0 && <strong>Hôm nay là ngày thi HSK {store.examLevel}. Giữ nhịp thở đều và đọc kỹ đề.</strong>}
+              {remaining === 0 && (
+                <strong>Hôm nay là ngày thi HSK {store.examLevel}. Giữ nhịp thở đều và đọc kỹ đề.</strong>
+              )}
               {remaining < 0 && (
                 <>
                   Ngày thi {store.examDate} đã qua {Math.abs(remaining)} ngày. Bạn có thể chọn ngày thi kế tiếp.
@@ -121,7 +199,7 @@ export function OverviewView({
             </div>
           ) : (
             <p className="page-meta" style={{ margin: 0 }}>
-              Chưa đặt ngày thi. Chọn ngày dự kiến để theo dõi số ngày còn lại trên máy của bạn.
+              Chưa đặt ngày thi. Chọn ngày dự kiến để theo dõi số ngày còn lại.
             </p>
           )}
         </section>
@@ -130,17 +208,17 @@ export function OverviewView({
       <section className="band stack-md" aria-labelledby="syllabus-heading">
         <div className="row-between">
           <h2 id="syllabus-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
-            Chuẩn chương trình HSK {level} (CEFR {meta.cefr})
+            Chuẩn chương trình HSK {level} ({meta.standard} · CEFR {meta.cefr})
           </h2>
           <span className="page-meta" style={{ margin: 0 }}>
-            Số liệu chính thức khung HSK chuẩn
+            {meta.textbookName}
           </span>
         </div>
 
         <dl className="spec-grid">
           <div>
-            <dt>Từ vựng mới cấp {level}</dt>
-            <dd>{meta.officialWordTarget.toLocaleString('vi-VN')} từ</dd>
+            <dt>Từ vựng cấp {level}</dt>
+            <dd>{totalVocabInDb.toLocaleString('vi-VN')} từ ({lessonCount} bài)</dd>
           </div>
           <div>
             <dt>Từ vựng tích lũy</dt>
@@ -163,43 +241,46 @@ export function OverviewView({
         </p>
       </section>
 
-      <section className="band stack-md" aria-labelledby="local-progress-heading">
-        <div className="row-between">
-          <h2 id="local-progress-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
-            Tiến độ ghi nhận tại máy — HSK {level}
-          </h2>
-          <button type="button" className="btn btn-sm" onClick={() => onNavigate('progress')}>
-            Xem toàn bộ tiến độ 6 cấp
-          </button>
-        </div>
+      {/* Point 6: Detailed progress tracking only for logged-in student/admin accounts */}
+      {activeAccount && (
+        <section className="band stack-md" aria-labelledby="local-progress-heading">
+          <div className="row-between">
+            <h2 id="local-progress-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
+              Tiến độ học viên — HSK {level}
+            </h2>
+            <button type="button" className="btn btn-sm" onClick={() => onNavigate('progress')}>
+              Xem toàn bộ tiến độ 6 cấp
+            </button>
+          </div>
 
-        <dl className="spec-grid">
-          <div>
-            <dt>Từ vựng {meta.standard} đã thuộc</dt>
-            <dd>
-              {masteredCount}/{totalVocabInDb.toLocaleString('vi-VN')} từ ({lessonCount} bài)
-            </dd>
-          </div>
-          <div>
-            <dt>Điểm ngữ pháp hoàn thành</dt>
-            <dd>
-              {grammarDoneCount}/{levelGrammar.length} mẫu
-            </dd>
-          </div>
-          <div>
-            <dt>Bài đọc đã hoàn thành</dt>
-            <dd>
-              {readingDoneCount}/{levelReading.length} bài
-            </dd>
-          </div>
-          <div>
-            <dt>Bài viết đã lưu / Lượt thi thử</dt>
-            <dd>
-              {levelWritings} bài viết · {levelMocks.length} lượt thi
-            </dd>
-          </div>
-        </dl>
-      </section>
+          <dl className="spec-grid">
+            <div>
+              <dt>Từ vựng đã thuộc</dt>
+              <dd>
+                {masteredCount}/{totalVocabInDb.toLocaleString('vi-VN')} từ ({lessonCount} bài)
+              </dd>
+            </div>
+            <div>
+              <dt>Điểm ngữ pháp hoàn thành</dt>
+              <dd>
+                {grammarDoneCount}/{levelGrammar.length} mẫu
+              </dd>
+            </div>
+            <div>
+              <dt>Bài đọc đã hoàn thành</dt>
+              <dd>
+                {readingDoneCount}/{levelReading.length} bài
+              </dd>
+            </div>
+            <div>
+              <dt>Bài viết đã lưu / Lượt thi thử</dt>
+              <dd>
+                {levelWritings} bài viết · {levelMocks.length} lượt thi
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
     </div>
   );
 }

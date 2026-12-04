@@ -19,6 +19,7 @@ export function defaultStore(): StudyStore {
     savedWritings: [],
     mockAttempts: [],
     speakingDone: {},
+    savedPracticeSessions: [],
   };
 }
 

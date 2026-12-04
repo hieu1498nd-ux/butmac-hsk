@@ -12,6 +12,7 @@ import type {
   MasteryState,
   ModuleGoal,
   SavedMockAttempt,
+  SavedPracticeSession,
   SavedWriting,
   StudyModuleId,
   StudyStore,
@@ -20,6 +21,7 @@ import type {
 } from './types';
 import { foldText, todayIso } from './utils/chinese';
 import { defaultStore, isValidLevel, loadStoreForUid, saveStoreForUid } from './utils/storage';
+import { stopSpeaking } from './utils/speech';
 import {
   ensureAdminAccountSeeded,
   getActiveAccount,
@@ -34,6 +36,7 @@ import {
 import { loadActivities, loadVisits, recordActivity, recordVisit } from './services/analytics';
 import { SearchIcon, SunMoonIcon } from './components/Icons';
 import { StudyGoalGate } from './components/StudyGoalGate';
+import { ModalDialog } from './components/ConfirmDialog';
 import { OverviewView } from './views/OverviewView';
 import { VocabView } from './views/VocabView';
 import { GrammarView } from './views/GrammarView';
@@ -48,7 +51,7 @@ import { AdminView } from './views/AdminView';
 import { AuthView } from './views/AuthView';
 import { PrivacyView } from './views/PrivacyView';
 
-const BASE_NAV_TABS: { id: AppTab; label: string }[] = [
+const GUEST_NAV_TABS: { id: AppTab; label: string }[] = [
   { id: 'overview', label: 'Tổng quan' },
   { id: 'vocab', label: 'Từ vựng' },
   { id: 'grammar', label: 'Ngữ pháp' },
@@ -56,13 +59,33 @@ const BASE_NAV_TABS: { id: AppTab; label: string }[] = [
   { id: 'writing', label: 'Luyện viết' },
   { id: 'speaking', label: 'Nghe & Nói' },
   { id: 'mock', label: 'Thi thử' },
+];
+
+const STUDENT_ONLY_TABS: { id: AppTab; label: string }[] = [
   { id: 'ranking', label: 'Xếp hạng' },
-  { id: 'analytics', label: 'Truy cập & Nhật ký' },
+  { id: 'analytics', label: 'Nhật ký học' },
   { id: 'progress', label: 'Tiến độ' },
 ];
 
+const SKILL_PRACTICE_TABS = new Set<Exclude<StudyModuleId, 'mock'>>([
+  'vocab',
+  'grammar',
+  'reading',
+  'writing',
+  'speaking',
+]);
+
 const VALID_TABS = new Set<AppTab>([
-  ...BASE_NAV_TABS.map((t) => t.id),
+  'overview',
+  'vocab',
+  'grammar',
+  'reading',
+  'writing',
+  'speaking',
+  'mock',
+  'ranking',
+  'analytics',
+  'progress',
   'admin',
   'auth',
   'privacy',
@@ -91,6 +114,13 @@ interface SearchHit {
   kind: string;
 }
 
+interface PendingNavigation {
+  kind: 'mock-exit' | 'practice-save';
+  targetTab: AppTab;
+  targetLevel: HskLevel;
+  resumeItemId?: string;
+}
+
 export function App() {
   const initial = useMemo(() => readRouteFromUrl(), []);
   const [level, setLevel] = useState<HskLevel>(initial.level);
@@ -116,6 +146,16 @@ export function App() {
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
+  // Navigation guards & practice resume state (Points 1 & 2)
+  const [mockExamRunning, setMockExamRunning] = useState(false);
+  const [pendingNav, setPendingNav] = useState<PendingNavigation | null>(null);
+  const practiceContextRef = useRef<{ label: string; itemId?: string }>({ label: '' });
+  const [resumeTarget, setResumeTarget] = useState<{
+    tab: AppTab;
+    itemId?: string;
+    nonce: number;
+  } | null>(null);
+
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -123,13 +163,22 @@ export function App() {
   const { items: activeLevelVocab } = useLevelVocab(level);
 
   const isAdmin = isAdminAccount(activeAccount);
+  const isLoggedIn = activeAccount !== null;
 
+  // Point 6: Guest only sees learning tabs + Mock (locked); Student sees ranking/log/progress; Admin sees Admin too
   const navTabs = useMemo(() => {
+    if (!isLoggedIn) return GUEST_NAV_TABS;
     if (isAdmin) {
-      return [...BASE_NAV_TABS, { id: 'admin' as AppTab, label: 'Quản trị Admin' }];
+      return [
+        ...GUEST_NAV_TABS,
+        { id: 'ranking' as AppTab, label: 'Xếp hạng' },
+        { id: 'analytics' as AppTab, label: 'Truy cập & Nhật ký' },
+        { id: 'progress' as AppTab, label: 'Tiến độ' },
+        { id: 'admin' as AppTab, label: 'Quản trị Admin' },
+      ];
     }
-    return BASE_NAV_TABS;
-  }, [isAdmin]);
+    return [...GUEST_NAV_TABS, ...STUDENT_ONLY_TABS];
+  }, [isLoggedIn, isAdmin]);
 
   const actor = useMemo(
     () => ({
@@ -139,7 +188,6 @@ export function App() {
     [activeAccount]
   );
 
-  // Seed default Admin account once & record visit
   useEffect(() => {
     void ensureAdminAccountSeeded().then((seeded) => {
       setAccounts(seeded);
@@ -154,6 +202,17 @@ export function App() {
     });
     setVisits(loadVisits());
   }, []);
+
+  // Warn before browser refresh/tab close during an active Mock Exam
+  useEffect(() => {
+    if (!mockExamRunning) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [mockExamRunning]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -170,6 +229,7 @@ export function App() {
 
   useEffect(() => {
     const onPop = () => {
+      stopSpeaking();
       const next = readRouteFromUrl();
       setLevel(next.level);
       setTab(next.tab);
@@ -209,16 +269,101 @@ export function App() {
     setActivities(loadActivities());
   };
 
-  const navigate = (nextTab: AppTab, nextLevel: HskLevel = level) => {
+  const commitNavigation = (
+    nextTab: AppTab,
+    nextLevel: HskLevel = level,
+    resumeItemId?: string
+  ) => {
+    // Always stop audio immediately whenever changing pages or levels
+    stopSpeaking();
+    setMockExamRunning(false);
     if (nextLevel !== level) {
       logEvent('level_switch', `Chuyển sang lộ trình HSK ${nextLevel}`, undefined, nextLevel);
     }
     setLevel(nextLevel);
     setTab(nextTab);
+    if (resumeItemId !== undefined) {
+      setResumeTarget({ tab: nextTab, itemId: resumeItemId, nonce: Date.now() });
+    }
     const url = routeUrl(nextLevel, nextTab);
     if (window.location.search !== url) {
       window.history.pushState(null, '', url);
     }
+  };
+
+  /** Guarded navigation: intercepts active mock exams (Point 1) & student skill practice (Point 2). */
+  const navigate = (nextTab: AppTab, nextLevel: HskLevel = level, resumeItemId?: string) => {
+    if (nextTab === tab && nextLevel === level && resumeItemId === undefined) return;
+
+    // Point 1: Active Mock Exam warning popup
+    if (mockExamRunning && tab === 'mock') {
+      setPendingNav({
+        kind: 'mock-exit',
+        targetTab: nextTab,
+        targetLevel: nextLevel,
+        resumeItemId,
+      });
+      return;
+    }
+
+    // Point 2: Logged-in Student/Admin leaving an active Skill Practice tab -> ask to save progress
+    if (
+      activeAccount !== null &&
+      SKILL_PRACTICE_TABS.has(tab as Exclude<StudyModuleId, 'mock'>) &&
+      store.moduleGoals?.[`${level}:${tab}`]
+    ) {
+      setPendingNav({
+        kind: 'practice-save',
+        targetTab: nextTab,
+        targetLevel: nextLevel,
+        resumeItemId,
+      });
+      return;
+    }
+
+    commitNavigation(nextTab, nextLevel, resumeItemId);
+  };
+
+  const handleSaveCurrentPracticeAndLeave = () => {
+    if (!pendingNav) return;
+    const practiceTab = tab as Exclude<StudyModuleId, 'mock'>;
+    const ctx = practiceContextRef.current;
+    const session: SavedPracticeSession = {
+      id: `${level}:${practiceTab}`,
+      tab: practiceTab,
+      level,
+      label: ctx.label || `Luyện tập ${practiceTab.toUpperCase()} HSK ${level}`,
+      itemId: ctx.itemId,
+      savedAt: new Date().toISOString(),
+    };
+    setStore((prev) => {
+      const others = (prev.savedPracticeSessions ?? []).filter((s) => s.id !== session.id);
+      return {
+        ...prev,
+        savedPracticeSessions: [session, ...others].slice(0, 8),
+      };
+    });
+    const dest = pendingNav;
+    setPendingNav(null);
+    commitNavigation(dest.targetTab, dest.targetLevel, dest.resumeItemId);
+  };
+
+  const handleDiscardAndLeave = () => {
+    if (!pendingNav) return;
+    const dest = pendingNav;
+    setPendingNav(null);
+    commitNavigation(dest.targetTab, dest.targetLevel, dest.resumeItemId);
+  };
+
+  const handleResumePractice = (session: SavedPracticeSession) => {
+    commitNavigation(session.tab, session.level, session.itemId);
+  };
+
+  const handleRemoveSavedPractice = (sessionId: string) => {
+    setStore((prev) => ({
+      ...prev,
+      savedPracticeSessions: (prev.savedPracticeSessions ?? []).filter((s) => s.id !== sessionId),
+    }));
   };
 
   const searchHits = useMemo<SearchHit[]>(() => {
@@ -351,6 +496,10 @@ export function App() {
       setVisits(loadVisits());
     } else if (kind === 'logout') {
       logEvent('logout', 'Đăng xuất tài khoản', prevActor);
+      // If guest logs out from a student/admin-only tab, return to overview
+      if (['ranking', 'analytics', 'progress', 'admin'].includes(tab)) {
+        commitNavigation('overview', level);
+      }
     }
   };
 
@@ -495,7 +644,9 @@ export function App() {
     }));
     logEvent(
       'mock_completed',
-      `Hoàn thành ${attempt.title}: ${attempt.scorePercent}% (${attempt.objectiveCorrect}/${attempt.objectiveTotal}), viết ${attempt.writingChars} chữ`,
+      `Hoàn thành ${attempt.title}: Trắc nghiệm ${attempt.scorePercent}% (${attempt.objectiveCorrect}/${attempt.objectiveTotal})${
+        attempt.writingScore !== undefined ? ` · Viết Hanban ${attempt.writingScore}/100` : ''
+      }`,
       undefined,
       attempt.level
     );
@@ -508,6 +659,25 @@ export function App() {
       `Xác nhận tùy chọn Cookie/Lưu trữ: ${choiceLevel === 'all' ? 'Tất cả' : 'Chỉ thiết yếu'}`
     );
   };
+
+  const handlePracticeContext = (label: string, itemId?: string) => {
+    practiceContextRef.current = { label, itemId };
+  };
+
+  const renderStudentGate = (title: string, description: string) => (
+    <section className="band stack-md">
+      <h1 style={{ margin: 0, fontSize: '1.3rem' }}>{title}</h1>
+      <div className="notice notice-warn">{description}</div>
+      <div className="row">
+        <button type="button" className="btn btn-primary" onClick={() => navigate('auth', level)}>
+          Đăng nhập / Đăng ký tài khoản học viên
+        </button>
+        <button type="button" className="btn" onClick={() => navigate('overview', level)}>
+          Về trang Tổng quan
+        </button>
+      </div>
+    </section>
+  );
 
   return (
     <>
@@ -659,8 +829,11 @@ export function App() {
         {tab === 'overview' && (
           <OverviewView
             level={level}
+            activeAccount={activeAccount}
             store={store}
             onNavigate={navigate}
+            onResumePractice={handleResumePractice}
+            onRemoveSavedPractice={handleRemoveSavedPractice}
             onSetExamDate={handleSetExamDate}
             onToggleDailyTask={handleToggleDailyTask}
           />
@@ -676,6 +849,12 @@ export function App() {
               level={level}
               store={store}
               showPinyin={showPinyin}
+              initialLesson={
+                resumeTarget?.tab === 'vocab' && resumeTarget.itemId
+                  ? Number(resumeTarget.itemId)
+                  : undefined
+              }
+              onContextChange={handlePracticeContext}
               onSetMastery={handleSetMastery}
             />
           </StudyGoalGate>
@@ -691,6 +870,7 @@ export function App() {
               level={level}
               store={store}
               showPinyin={showPinyin}
+              onContextChange={handlePracticeContext}
               onMarkGrammarDone={handleMarkGrammarDone}
             />
           </StudyGoalGate>
@@ -706,6 +886,10 @@ export function App() {
               level={level}
               store={store}
               showPinyin={showPinyin}
+              initialPassageId={
+                resumeTarget?.tab === 'reading' ? resumeTarget.itemId : undefined
+              }
+              onContextChange={handlePracticeContext}
               onMarkReadingDone={handleMarkReadingDone}
             />
           </StudyGoalGate>
@@ -720,6 +904,10 @@ export function App() {
             <WritingView
               level={level}
               store={store}
+              initialPromptId={
+                resumeTarget?.tab === 'writing' ? resumeTarget.itemId : undefined
+              }
+              onContextChange={handlePracticeContext}
               onSaveDraft={handleSaveDraft}
               onSaveSubmission={handleSaveSubmission}
             />
@@ -736,43 +924,57 @@ export function App() {
               level={level}
               store={store}
               showPinyin={showPinyin}
+              initialPromptId={
+                resumeTarget?.tab === 'speaking' ? resumeTarget.itemId : undefined
+              }
+              onContextChange={handlePracticeContext}
               onRecordSpeakingScore={handleRecordSpeaking}
             />
           </StudyGoalGate>
         )}
+        {/* Point 3 & 5: Mock Exam has NO StudyGoalGate and is student/admin only */}
         {tab === 'mock' && (
-          <StudyGoalGate
+          <MockExamView
             level={level}
-            moduleId="mock"
-            savedGoal={store.moduleGoals?.[`${level}:mock`]}
-            onConfirmGoal={(goal) => handleConfirmModuleGoal('mock', goal)}
-          >
-            <MockExamView
-              level={level}
-              previousAttempts={store.mockAttempts}
-              onSaveAttempt={handleSaveMockAttempt}
-              onNavigate={navigate}
-            />
-          </StudyGoalGate>
-        )}
-        {tab === 'ranking' && (
-          <RankingView
-            accounts={accounts}
             activeAccount={activeAccount}
-            activeStore={store}
+            previousAttempts={store.mockAttempts}
+            onSaveAttempt={handleSaveMockAttempt}
+            onExamRunningChange={setMockExamRunning}
             onNavigate={navigate}
           />
         )}
-        {tab === 'analytics' && (
-          <AnalyticsView
-            visits={visits}
-            activities={activities}
-            accounts={accounts}
-            isAdmin={isAdmin}
-            onToggleAccountStatus={handleToggleAccountStatus}
-            onNavigateAdmin={() => navigate('admin', level)}
-          />
-        )}
+        {/* Point 6: Ranking, Analytics/Logs, Progress, and Admin are restricted from Guests */}
+        {tab === 'ranking' &&
+          (isLoggedIn ? (
+            <RankingView
+              accounts={accounts}
+              activeAccount={activeAccount}
+              activeStore={store}
+              onNavigate={navigate}
+            />
+          ) : (
+            renderStudentGate(
+              'Xếp hạng học tập dành cho tài khoản học viên',
+              'Tài khoản khách không hiển thị bảng xếp hạng và thống kê tiến trình. Hãy đăng nhập hoặc đăng ký tài khoản học viên.'
+            )
+          ))}
+        {tab === 'analytics' &&
+          (isLoggedIn ? (
+            <AnalyticsView
+              visits={visits}
+              activities={activities}
+              accounts={accounts}
+              activeUid={actor.uid}
+              isAdmin={isAdmin}
+              onToggleAccountStatus={handleToggleAccountStatus}
+              onNavigateAdmin={() => navigate('admin', level)}
+            />
+          ) : (
+            renderStudentGate(
+              'Nhật ký học & truy cập chỉ dành cho tài khoản học viên và Admin',
+              'Tài khoản khách chỉ có quyền luyện tập kỹ năng, không xem được nhật ký truy cập và bảng quản lý.'
+            )
+          ))}
         {tab === 'admin' && (
           <AdminView
             activeAccount={activeAccount}
@@ -784,14 +986,20 @@ export function App() {
             onNavigate={navigate}
           />
         )}
-        {tab === 'progress' && (
-          <ProgressView
-            store={store}
-            onSelectLevel={(lv) => navigate('overview', lv)}
-            onImportStore={(next) => setStore(next)}
-            onResetStore={() => setStore(defaultStore())}
-          />
-        )}
+        {tab === 'progress' &&
+          (isLoggedIn ? (
+            <ProgressView
+              store={store}
+              onSelectLevel={(lv) => navigate('overview', lv)}
+              onImportStore={(next) => setStore(next)}
+              onResetStore={() => setStore(defaultStore())}
+            />
+          ) : (
+            renderStudentGate(
+              'Quản lý tiến độ chỉ dành cho tài khoản học viên và Admin',
+              'Đăng nhập tài khoản học viên để theo dõi chi tiết tiến độ 6 cấp HSK, lịch sử bài viết và sao lưu JSON.'
+            )
+          ))}
         {tab === 'auth' && (
           <AuthView
             activeAccount={activeAccount}
@@ -804,6 +1012,59 @@ export function App() {
         )}
         {tab === 'privacy' && <PrivacyView onNavigate={navigate} />}
       </main>
+
+      {/* Point 1: Mock Exam navigation warning dialog */}
+      <ModalDialog
+        open={pendingNav?.kind === 'mock-exit'}
+        title="Cảnh báo chuyển mục khi đang thi thử"
+        onClose={() => setPendingNav(null)}
+      >
+        <div className="notice notice-err">
+          Bạn đang làm dở bài thi thử HSK {level}. Nếu rời sang mục khác ngay lúc này,{' '}
+          <strong>toàn bộ quy trình thi thử sẽ bị mất</strong> và file nghe sẽ dừng phát ngay lập tức.
+        </div>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setPendingNav(null)}
+          >
+            Hủy — Ở lại tiếp tục thi
+          </button>
+          <button type="button" className="btn" onClick={handleDiscardAndLeave}>
+            Xác nhận thoát &amp; hủy bài thi
+          </button>
+        </div>
+      </ModalDialog>
+
+      {/* Point 2: Skill practice save progress dialog (logged-in student/admin only) */}
+      <ModalDialog
+        open={pendingNav?.kind === 'practice-save'}
+        title="Lưu tiến trình luyện tập trước khi chuyển mục?"
+        onClose={() => setPendingNav(null)}
+      >
+        <p style={{ margin: 0 }}>
+          Bạn đang luyện tập: <strong>{practiceContextRef.current.label || `HSK ${level}`}</strong>.
+        </p>
+        <p className="page-meta" style={{ margin: 0 }}>
+          Nếu chọn <strong>Lưu tiến trình</strong>, hệ thống sẽ tạo mục gợi ý ngay trên trang Tổng quan để lần sau bạn bấm tiếp tục đúng vị trí này.
+        </p>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="btn" onClick={() => setPendingNav(null)}>
+            Ở lại tiếp tục học
+          </button>
+          <button type="button" className="btn" onClick={handleDiscardAndLeave}>
+            Không lưu &amp; chuyển mục
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleSaveCurrentPracticeAndLeave}
+          >
+            Lưu tiến trình &amp; chuyển mục
+          </button>
+        </div>
+      </ModalDialog>
 
       {!cookieConsent && (
         <aside className="cookie-banner" role="dialog" aria-label="Thông báo Cookie và lưu trữ dữ liệu">
@@ -847,7 +1108,7 @@ export function App() {
       <footer className="app-footer">
         <div className="footer-inner">
           <span>
-            <strong>butmachsk.vercel.app</strong> (Bút Mặc HSK · 笔墨 HSK) — HSK 3.0 Cấp 1–4 (《新HSK教程》) &amp; HSK 2.0 Cấp 5–6 ({HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ · 24 đề thi thử).
+            <strong>butmachsk.vercel.app</strong> (Bút Mặc HSK · 笔墨 HSK) — HSK 3.0 Cấp 1–4 (《新HSK教程》) &amp; HSK 2.0 Cấp 5–6 ({HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ · 100% nghĩa Việt · 24 đề thi chuẩn Hanban).
           </span>
           <div className="row" style={{ gap: 14 }}>
             <a

@@ -3,6 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HSK2_LEVEL_COUNTS, HSK2_TOTAL_WORDS } from '../data/vocabLoader';
 import { getMockExams, MOCK_EXAMS } from '../data/mocks';
+import { buildFullOfficialExam, OFFICIAL_EXAM_BLUEPRINTS } from '../data/mockExamAssembler';
+import { gradeWritingHanbanLocal } from '../services/aiGrader';
+import { splitZhIntoChunks } from './speech';
+import type { VocabItem } from '../types';
 import { GRAMMAR_BANK } from '../data/grammar';
 import { READING_PASSAGES } from '../data/reading';
 import { WRITING_PROMPTS } from '../data/writing';
@@ -234,5 +238,49 @@ describe('chinese study utilities', () => {
     // 2*2 + 15 + 20 + (30 + 50) = 119
     expect(res.totalPoints).toBe(119);
     expect(res.avgMockScore).toBe(100);
+  });
+
+  it('provides 100% Vietnamese meanings for all 6,979 vocabulary entries across HSK 1–6', () => {
+    for (const lv of [1, 2, 3, 4, 5, 6] as const) {
+      const filePath = path.resolve(process.cwd(), 'public', 'data', `hsk-${lv}.json`);
+      const list = JSON.parse(fs.readFileSync(filePath, 'utf8')) as VocabItem[];
+      const missing = list.filter((w) => !w.meaningVi || !w.meaningVi.trim());
+      expect(missing.length).toBe(0);
+    }
+  });
+
+  it('expands every HSK 1–6 mock exam to exact official Hanban question counts (40–101)', () => {
+    for (const lv of [1, 2, 3, 4, 5, 6] as const) {
+      const filePath = path.resolve(process.cwd(), 'public', 'data', `hsk-${lv}.json`);
+      const vocab = JSON.parse(fs.readFileSync(filePath, 'utf8')) as VocabItem[];
+      const base = getMockExams(lv, 'HSK 3.0')[0];
+      const full = buildFullOfficialExam(base, vocab);
+      expect(full.questions.length).toBe(OFFICIAL_EXAM_BLUEPRINTS[lv].total);
+      expect(full.durationMinutes).toBe(OFFICIAL_EXAM_BLUEPRINTS[lv].durationMinutes);
+    }
+  });
+
+  it('grades HSK writing with official Hanban criteria and penalizes HSK 6 subjective comments', () => {
+    const q = {
+      id: 'w6-test',
+      section: 'writing' as const,
+      promptZh: '缩写练习',
+      writingMinChars: 40,
+      writingKeywords: ['老周', '修表', '手表'],
+      explanation: '缩写',
+    };
+    const objectiveEssay =
+      '　　老周经营修表铺多年，一位女孩带着外公的老手表前来修理。因为零件停产，老周连续三晚手工打磨适配，最终修好了手表，因此赢得大家尊重。';
+    const subjectiveEssay = `${objectiveEssay}我认为这个故事告诉我们很多道理。`;
+    const gObj = gradeWritingHanbanLocal(6, [q], { 'w6-test': objectiveEssay });
+    const gSub = gradeWritingHanbanLocal(6, [q], { 'w6-test': subjectiveEssay });
+    expect(gObj.totalScore).toBeGreaterThan(gSub.totalScore);
+    expect(gSub.improvements.some((m) => m.includes('chủ quan'))).toBe(true);
+  });
+
+  it('splits long Chinese speaking paragraphs into clean sentence chunks for reliable TTS', () => {
+    const chunks = splitZhIntoChunks('你好，我每天学习汉语。周末我常去图书馆看书！你喜欢喝茶吗？');
+    expect(chunks.length).toBe(3);
+    expect(chunks[0]).toBe('你好，我每天学习汉语。');
   });
 });

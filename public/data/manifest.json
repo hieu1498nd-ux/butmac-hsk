@@ -5,61 +5,61 @@
     "vocabulary": "drkameleon/complete-hsk-vocabulary (MIT · HSK 3.0 & 2.0) & CC-CEDICT (CC BY-SA 4.0)",
     "hanviet": "ph0ngp/hanviet-pinyin-wordlist (MIT)"
   },
-  "generatedAt": "2026-12-04T06:24:31.123Z",
+  "generatedAt": "2026-12-04T12:44:02.951Z",
   "levels": {
     "1": {
       "standard": "HSK 3.0",
       "book": "《新HSK教程 1》",
       "count": 506,
       "lessons": 15,
-      "withVietnameseMeaning": 475,
+      "withVietnameseMeaning": 506,
       "withHanViet": 506,
-      "sizeKb": 131
+      "sizeKb": 132
     },
     "2": {
       "standard": "HSK 3.0",
       "book": "《新HSK教程 2》",
       "count": 750,
       "lessons": 15,
-      "withVietnameseMeaning": 144,
+      "withVietnameseMeaning": 750,
       "withHanViet": 750,
-      "sizeKb": 185
+      "sizeKb": 192
     },
     "3": {
       "standard": "HSK 3.0",
       "book": "《新HSK教程 3》",
       "count": 953,
       "lessons": 18,
-      "withVietnameseMeaning": 97,
+      "withVietnameseMeaning": 953,
       "withHanViet": 953,
-      "sizeKb": 239
+      "sizeKb": 248
     },
     "4": {
       "standard": "HSK 3.0",
       "book": "《新HSK教程 4上 & 4下》",
       "count": 972,
       "lessons": 20,
-      "withVietnameseMeaning": 55,
+      "withVietnameseMeaning": 972,
       "withHanViet": 972,
-      "sizeKb": 237
+      "sizeKb": 247
     },
     "5": {
       "standard": "HSK 2.0",
       "book": "HSK Standard Course 5",
       "count": 1298,
       "lessons": 36,
-      "withVietnameseMeaning": 33,
+      "withVietnameseMeaning": 1298,
       "withHanViet": 1298,
-      "sizeKb": 319
+      "sizeKb": 332
     },
     "6": {
       "standard": "HSK 2.0",
       "book": "HSK Standard Course 6",
       "count": 2500,
       "lessons": 40,
-      "withVietnameseMeaning": 8,
+      "withVietnameseMeaning": 2500,
       "withHanViet": 2500,
-      "sizeKb": 613
+      "sizeKb": 643
     }
   },
   "totalWords": 6979

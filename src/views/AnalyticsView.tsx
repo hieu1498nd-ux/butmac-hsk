@@ -14,6 +14,7 @@ interface AnalyticsViewProps {
   visits: VisitEvent[];
   activities: ActivityEvent[];
   accounts: UserAccount[];
+  activeUid: string;
   isAdmin: boolean;
   onToggleAccountStatus: (uid: string) => void;
   onNavigateAdmin: () => void;
@@ -41,6 +42,7 @@ export function AnalyticsView({
   visits,
   activities,
   accounts,
+  activeUid,
   isAdmin,
   onToggleAccountStatus,
   onNavigateAdmin,
@@ -48,22 +50,31 @@ export function AnalyticsView({
   const [period, setPeriod] = useState<TrafficPeriod>('daily');
   const [activityFilter, setActivityFilter] = useState<'all' | 'auth' | 'study'>('all');
 
+  const scopedVisits = useMemo(
+    () => (isAdmin ? visits : visits.filter((v) => v.uid === activeUid)),
+    [visits, isAdmin, activeUid]
+  );
+  const scopedActivities = useMemo(
+    () => (isAdmin ? activities : activities.filter((a) => a.uid === activeUid)),
+    [activities, isAdmin, activeUid]
+  );
+
   const now = new Date();
   const todayKey = toDayBucket(now);
   const weekKey = toWeekBucket(now);
   const monthKey = toMonthBucket(now);
 
-  const visitsToday = visits.filter((v) => v.day === todayKey).length;
-  const visitsWeek = visits.filter((v) => v.week === weekKey).length;
-  const visitsMonth = visits.filter((v) => v.month === monthKey).length;
-  const uniqueMonth = new Set(visits.filter((v) => v.month === monthKey).map((v) => v.uid)).size;
+  const visitsToday = scopedVisits.filter((v) => v.day === todayKey).length;
+  const visitsWeek = scopedVisits.filter((v) => v.week === weekKey).length;
+  const visitsMonth = scopedVisits.filter((v) => v.month === monthKey).length;
+  const uniqueMonth = new Set(scopedVisits.filter((v) => v.month === monthKey).map((v) => v.uid)).size;
 
-  const buckets = useMemo(() => aggregateTraffic(visits, period, now), [visits, period]);
+  const buckets = useMemo(() => aggregateTraffic(scopedVisits, period, now), [scopedVisits, period]);
 
   const filteredActivities = useMemo(() => {
-    if (activityFilter === 'all') return activities;
+    if (activityFilter === 'all') return scopedActivities;
     if (activityFilter === 'auth') {
-      return activities.filter((a) =>
+      return scopedActivities.filter((a) =>
         [
           'register',
           'login',
@@ -77,7 +88,7 @@ export function AnalyticsView({
         ].includes(a.action)
       );
     }
-    return activities.filter((a) =>
+    return scopedActivities.filter((a) =>
       [
         'goal_set',
         'grammar_done',

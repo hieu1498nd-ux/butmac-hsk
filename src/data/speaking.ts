@@ -1,6 +1,7 @@
 import type { SpeakingPrompt } from '../types';
+import { EXTENDED_SPEAKING_PROMPTS } from './skillsExtended';
 
-export const SPEAKING_PROMPTS: SpeakingPrompt[] = [
+const BASE_SPEAKING_PROMPTS: SpeakingPrompt[] = [
   // HSK 1
   {
     id: 's1-1',
@@ -445,3 +446,5 @@ export const SPEAKING_PROMPTS: SpeakingPrompt[] = [
     speakSeconds: 75,
   },
 ];
+
+export const SPEAKING_PROMPTS: SpeakingPrompt[] = [...BASE_SPEAKING_PROMPTS, ...EXTENDED_SPEAKING_PROMPTS];
