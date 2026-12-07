@@ -189,6 +189,7 @@ export interface SpeakingPrompt {
 export interface MockQuestion {
   id: string;
   section: 'listening' | 'reading' | 'writing';
+  partTitle?: string;
   promptZh: string;
   promptPy?: string;
   audioZh?: string;
@@ -237,9 +238,19 @@ export interface SavedMockAttempt {
   readingCorrect?: number;
   readingTotal?: number;
   scorePercent: number;
+  writingScore?: number;
   writingChars: number;
   writingMinChars?: number;
   completedAt: string;
+}
+
+export interface SavedPracticeSession {
+  id: string;
+  tab: Exclude<StudyModuleId, 'mock'>;
+  level: HskLevel;
+  label: string;
+  itemId?: string;
+  savedAt: string;
 }
 
 export type AuthProviderKind = 'email' | 'google' | 'apple';

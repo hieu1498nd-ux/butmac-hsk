@@ -9,11 +9,13 @@ import {
   FULLWIDTH_SPACE,
 } from '../utils/chinese';
 import { VolumeIcon } from '../components/Icons';
-import { speakZh } from '../utils/speech';
+import { speakZh, stopSpeaking } from '../utils/speech';
 
 interface WritingViewProps {
   level: HskLevel;
   store: StudyStore;
+  initialPromptId?: string;
+  onContextChange?: (label: string, itemId?: string) => void;
   onSaveDraft: (promptId: string, content: string) => void;
   onSaveSubmission: (entry: SavedWriting) => void;
 }
@@ -21,11 +23,17 @@ interface WritingViewProps {
 export function WritingView({
   level,
   store,
+  initialPromptId,
+  onContextChange,
   onSaveDraft,
   onSaveSubmission,
 }: WritingViewProps) {
   const prompts = useMemo(() => WRITING_PROMPTS.filter((p) => p.level === level), [level]);
-  const [selectedId, setSelectedId] = useState(prompts[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState(
+    (initialPromptId && prompts.some((p) => p.id === initialPromptId)
+      ? initialPromptId
+      : prompts[0]?.id) ?? ''
+  );
   const [viewMode, setViewMode] = useState<'editor' | 'grid'>('editor');
   const [showSample, setShowSample] = useState(false);
   const [checkedRubric, setCheckedRubric] = useState<Record<number, boolean>>({});
@@ -38,7 +46,8 @@ export function WritingView({
   const text = prompt ? store.writingDrafts[prompt.id] ?? '' : '';
 
   useEffect(() => {
-    const first = prompts[0];
+    const first =
+      (initialPromptId && prompts.find((p) => p.id === initialPromptId)) || prompts[0];
     setSelectedId(first?.id ?? '');
     setShowSample(false);
     setCheckedRubric({});
@@ -46,10 +55,15 @@ export function WritingView({
     setSecondsLeft((first?.suggestedMinutes ?? 10) * 60);
     setSaveMessage('');
     setHideSourceInSummary(false);
-  }, [level, prompts]);
+  }, [level, prompts, initialPromptId]);
+
+  useEffect(() => {
+    if (prompt) onContextChange?.(prompt.title, prompt.id);
+  }, [prompt?.id]);
 
   useEffect(() => {
     if (!prompt) return;
+    stopSpeaking();
     setTimerRunning(false);
     setSecondsLeft(prompt.suggestedMinutes * 60);
     setCheckedRubric({});
@@ -59,18 +73,24 @@ export function WritingView({
   }, [prompt?.id]);
 
   useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!timerRunning) return;
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
   }, [timerRunning]);
+
+  useEffect(() => {
+    if (timerRunning && secondsLeft === 0) {
+      setTimerRunning(false);
+    }
+  }, [timerRunning, secondsLeft]);
 
   if (!prompt) return null;
 

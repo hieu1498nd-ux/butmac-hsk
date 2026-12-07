@@ -1,6 +1,7 @@
 import type { WritingPrompt } from '../types';
+import { EXTENDED_WRITING_PROMPTS } from './skillsExtended';
 
-export const WRITING_PROMPTS: WritingPrompt[] = [
+const BASE_WRITING_PROMPTS: WritingPrompt[] = [
   // HSK 1
   {
     id: 'w1-1',
@@ -492,3 +493,5 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
   },
 ];
+
+export const WRITING_PROMPTS: WritingPrompt[] = [...BASE_WRITING_PROMPTS, ...EXTENDED_WRITING_PROMPTS];

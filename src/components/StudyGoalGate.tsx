@@ -8,6 +8,8 @@ interface StudyGoalGateProps {
   standard?: CurriculumStandard;
   moduleId: StudyModuleId;
   savedGoal?: ModuleGoal;
+  forceEnter?: boolean;
+  onActiveChange?: (entered: boolean) => void;
   onConfirmGoal: (goal: ModuleGoal) => void;
   children: ReactNode;
 }
@@ -17,6 +19,8 @@ export function StudyGoalGate({
   standard = 'HSK 3.0',
   moduleId,
   savedGoal,
+  forceEnter = false,
+  onActiveChange,
   onConfirmGoal,
   children,
 }: StudyGoalGateProps) {
@@ -33,9 +37,9 @@ export function StudyGoalGate({
   const [dailyMinutes, setDailyMinutes] = useState<number>(
     savedGoal?.dailyMinutes ?? defaults.dailyMinutes
   );
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmed, setConfirmed] = useState<boolean>(() => Boolean(savedGoal || forceEnter));
 
-  // Reset to the outer goal-setting screen whenever level or study module changes
+  // Auto-enter when returning with a saved goal or explicit resume; show setup only on first visit
   useEffect(() => {
     const nextDef = defaultGoalForLevel(level);
     setTargetScore(
@@ -43,8 +47,13 @@ export function StudyGoalGate({
     );
     setDurationDays(savedGoal?.durationDays ?? nextDef.durationDays);
     setDailyMinutes(savedGoal?.dailyMinutes ?? nextDef.dailyMinutes);
-    setConfirmed(false);
-  }, [level, moduleId, meta.totalScore]);
+    setConfirmed(Boolean(savedGoal || forceEnter));
+  }, [level, moduleId, meta.totalScore, forceEnter]);
+
+  useEffect(() => {
+    onActiveChange?.(confirmed);
+    return () => onActiveChange?.(false);
+  }, [confirmed, onActiveChange]);
 
   const plan = useMemo(
     () => generateStudyPlan(level, moduleId, targetScore, durationDays, dailyMinutes),

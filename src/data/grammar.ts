@@ -1,6 +1,7 @@
 import type { GrammarPoint } from '../types';
+import { EXTENDED_GRAMMAR_BANK } from './grammarExtended';
 
-export const GRAMMAR_BANK: GrammarPoint[] = [
+const BASE_GRAMMAR_BANK: GrammarPoint[] = [
   // HSK 1
   {
     id: 'g1-1',
@@ -690,3 +691,5 @@ export const GRAMMAR_BANK: GrammarPoint[] = [
     },
   },
 ];
+
+export const GRAMMAR_BANK: GrammarPoint[] = [...BASE_GRAMMAR_BANK, ...EXTENDED_GRAMMAR_BANK];

@@ -1,6 +1,7 @@
 import type { ReadingPassage } from '../types';
+import { EXTENDED_READING_PASSAGES } from './skillsExtended';
 
-export const READING_PASSAGES: ReadingPassage[] = [
+const BASE_READING_PASSAGES: ReadingPassage[] = [
   // HSK 1
   {
     id: 'r1-1',
@@ -731,3 +732,5 @@ export const READING_PASSAGES: ReadingPassage[] = [
     ],
   },
 ];
+
+export const READING_PASSAGES: ReadingPassage[] = [...BASE_READING_PASSAGES, ...EXTENDED_READING_PASSAGES];
