@@ -1,12 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getMockExams, MOCK_EXAMS } from '../data/mocks';
-import type { AppTab, CurriculumStandard, HskLevel, SavedMockAttempt } from '../types';
+import { getMergedMocks } from '../services/cms';
+import type {
+  AppTab,
+  CurriculumStandard,
+  HskLevel,
+  SavedMockAttempt,
+  SpeechSpeed,
+  VoiceGender,
+} from '../types';
 import { countHanzi } from '../utils/chinese';
 import { VolumeIcon } from '../components/Icons';
 import { speakZh, stopSpeaking } from '../utils/speech';
 
 interface MockExamViewProps {
   level: HskLevel;
+  initialStandard?: CurriculumStandard;
+  voiceGender?: VoiceGender;
+  speechRate?: SpeechSpeed;
   previousAttempts: SavedMockAttempt[];
   onSaveAttempt: (attempt: SavedMockAttempt) => void;
   onNavigate: (tab: AppTab) => void;
@@ -20,13 +31,22 @@ const SECTION_LABEL: Record<'listening' | 'reading' | 'writing', string> = {
 
 export function MockExamView({
   level,
+  initialStandard = 'HSK 3.0',
+  voiceGender = 'female',
+  speechRate = 1,
   previousAttempts,
   onSaveAttempt,
   onNavigate,
 }: MockExamViewProps) {
-  const [standard, setStandard] = useState<CurriculumStandard>('HSK 3.0');
-  const levelExams = useMemo(() => getMockExams(level, standard), [level, standard]);
+  const [standard, setStandard] = useState<CurriculumStandard>(initialStandard);
+  const [gender, setGender] = useState<VoiceGender>(voiceGender);
+  const [rate, setRate] = useState<number>(speechRate);
+  const levelExams = useMemo(() => getMergedMocks(level, standard), [level, standard]);
   const [selectedExamId, setSelectedExamId] = useState<string>(levelExams[0]?.id ?? MOCK_EXAMS[0].id);
+
+  useEffect(() => {
+    setStandard(initialStandard);
+  }, [initialStandard]);
 
   const exam =
     levelExams.find((m) => m.id === selectedExamId) ?? levelExams[0] ?? MOCK_EXAMS[0];
@@ -41,7 +61,7 @@ export function MockExamView({
   const [fontScale, setFontScale] = useState<1 | 1.15 | 1.3>(1.15);
 
   useEffect(() => {
-    const first = getMockExams(level, standard)[0];
+    const first = getMergedMocks(level, standard)[0];
     if (first) setSelectedExamId(first.id);
   }, [level, standard]);
 
@@ -413,17 +433,29 @@ export function MockExamView({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={() => speakZh(currentQ.audioZh ?? '', 0.9)}
+                      onClick={() => speakZh(currentQ.audioZh ?? '', { rate, gender })}
                     >
                       <VolumeIcon size={16} /> Nghe đoạn băng câu {currentIdx + 1}
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => speakZh(currentQ.audioZh ?? '', 0.72)}
+                    <select
+                      aria-label="Tốc độ nghe"
+                      className="select"
+                      value={rate}
+                      onChange={(e) => setRate(Number(e.target.value))}
                     >
-                      Nghe chậm (0.72x)
-                    </button>
+                      <option value={0.75}>0.75x chậm</option>
+                      <option value={1}>1.0x chuẩn</option>
+                      <option value={1.25}>1.25x nhanh</option>
+                    </select>
+                    <select
+                      aria-label="Giọng đọc"
+                      className="select"
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value as VoiceGender)}
+                    >
+                      <option value="female">Giọng Nữ</option>
+                      <option value="male">Giọng Nam</option>
+                    </select>
                   </div>
                   {submitted && (
                     <div className="speaking-ref-box">

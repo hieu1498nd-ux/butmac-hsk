@@ -1,39 +1,54 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HSK_LEVELS } from './data/levels';
+import { getLevelMeta, HSK_LEVELS } from './data/levels';
 import { VOCAB_BANK } from './data/vocab';
 import { getCachedVocabAll, HSK2_TOTAL_WORDS, useLevelVocab } from './data/vocabLoader';
 import { GRAMMAR_BANK } from './data/grammar';
 import { READING_PASSAGES } from './data/reading';
 import { WRITING_PROMPTS } from './data/writing';
+import { useI18n } from './i18n/I18nContext';
+import { LANGUAGE_LABELS } from './i18n/translations';
 import type {
   ActivityEvent,
   AppTab,
+  CurriculumStandard,
   HskLevel,
   MasteryState,
   ModuleGoal,
+  OnboardingProfile,
+  QuestAttempt,
   SavedMockAttempt,
   SavedWriting,
   StudyModuleId,
   StudyStore,
+  UiLanguage,
   UserAccount,
   VisitEvent,
 } from './types';
 import { foldText, todayIso } from './utils/chinese';
 import { defaultStore, isValidLevel, loadStoreForUid, saveStoreForUid } from './utils/storage';
 import {
-  ensureAdminAccountSeeded,
+  evaluateStreakOnLoad,
+  recordDailyCompletion,
+  recordStudyActivity,
+} from './utils/streak';
+import {
   getActiveAccount,
   isAdminAccount,
   loadAccounts,
   loadCookieConsent,
+  logoutAccount,
   PRIVACY_POLICY_VERSION,
   saveCookieConsent,
   toggleAccountStatus,
   type CookieConsentChoice,
 } from './services/auth';
 import { loadActivities, loadVisits, recordActivity, recordVisit } from './services/analytics';
+import { useSessionTimeout } from './hooks/useSessionTimeout';
 import { SearchIcon, SunMoonIcon } from './components/Icons';
 import { StudyGoalGate } from './components/StudyGoalGate';
+import { FloatingGoalBubble } from './components/FloatingGoalBubble';
+import { OnboardingModal } from './components/OnboardingModal';
+import { SessionTimeoutModal } from './components/SessionTimeoutModal';
 import { OverviewView } from './views/OverviewView';
 import { VocabView } from './views/VocabView';
 import { GrammarView } from './views/GrammarView';
@@ -41,6 +56,7 @@ import { ReadingView } from './views/ReadingView';
 import { WritingView } from './views/WritingView';
 import { SpeakingView } from './views/SpeakingView';
 import { MockExamView } from './views/MockExamView';
+import { ProfileView } from './views/ProfileView';
 import { ProgressView } from './views/ProgressView';
 import { RankingView } from './views/RankingView';
 import { AnalyticsView } from './views/AnalyticsView';
@@ -48,27 +64,31 @@ import { AdminView } from './views/AdminView';
 import { AuthView } from './views/AuthView';
 import { PrivacyView } from './views/PrivacyView';
 
-const BASE_NAV_TABS: { id: AppTab; label: string }[] = [
-  { id: 'overview', label: 'Tổng quan' },
-  { id: 'vocab', label: 'Từ vựng' },
-  { id: 'grammar', label: 'Ngữ pháp' },
-  { id: 'reading', label: 'Đọc hiểu' },
-  { id: 'writing', label: 'Luyện viết' },
-  { id: 'speaking', label: 'Nghe & Nói' },
-  { id: 'mock', label: 'Thi thử' },
-  { id: 'ranking', label: 'Xếp hạng' },
-  { id: 'analytics', label: 'Truy cập & Nhật ký' },
-  { id: 'progress', label: 'Tiến độ' },
+const BASE_NAV_TAB_IDS: AppTab[] = [
+  'overview',
+  'vocab',
+  'grammar',
+  'reading',
+  'writing',
+  'speaking',
+  'mock',
+  'profile',
+  'ranking',
+  'progress',
 ];
 
 const VALID_TABS = new Set<AppTab>([
-  ...BASE_NAV_TABS.map((t) => t.id),
+  ...BASE_NAV_TAB_IDS,
+  'analytics',
   'admin',
   'auth',
   'privacy',
 ]);
 
 function readRouteFromUrl(): { level: HskLevel; tab: AppTab } {
+  if (window.location.pathname === '/admin') {
+    return { level: 1, tab: 'admin' };
+  }
   const params = new URLSearchParams(window.location.search);
   const rawLv = Number(params.get('lv'));
   const rawTab = params.get('tab') as AppTab | null;
@@ -79,7 +99,8 @@ function readRouteFromUrl(): { level: HskLevel; tab: AppTab } {
 }
 
 function routeUrl(level: HskLevel, tab: AppTab): string {
-  return `?lv=${level}&tab=${tab}`;
+  if (tab === 'admin') return '/admin';
+  return `/?lv=${level}&tab=${tab}`;
 }
 
 interface SearchHit {
@@ -92,20 +113,32 @@ interface SearchHit {
 }
 
 export function App() {
+  const { lang, setLang, t } = useI18n();
   const initial = useMemo(() => readRouteFromUrl(), []);
   const [level, setLevel] = useState<HskLevel>(initial.level);
   const [tab, setTab] = useState<AppTab>(initial.tab);
+  const [tabHistory, setTabHistory] = useState<AppTab[]>(['overview']);
+
   const [activeAccount, setActiveAccount] = useState<UserAccount | null>(() => getActiveAccount());
   const [accounts, setAccounts] = useState<UserAccount[]>(() => loadAccounts());
-  const [store, setStore] = useState<StudyStore>(() =>
-    loadStoreForUid(getActiveAccount()?.uid ?? null)
-  );
+  const [store, setStore] = useState<StudyStore>(() => {
+    const loaded = loadStoreForUid(getActiveAccount()?.uid ?? null);
+    return {
+      ...loaded,
+      streak: evaluateStreakOnLoad(loaded.streak, todayIso()),
+    };
+  });
+
   const [visits, setVisits] = useState<VisitEvent[]>(() => loadVisits());
   const [activities, setActivities] = useState<ActivityEvent[]>(() => loadActivities());
   const [cookieConsent, setCookieConsent] = useState<CookieConsentChoice | null>(() =>
     loadCookieConsent()
   );
-  const [showPinyin, setShowPinyin] = useState(true);
+  const [showPinyin, setShowPinyin] = useState<boolean>(() => initial.level <= 4);
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(
+    () => !store.onboarding?.completed && initial.tab !== 'admin'
+  );
+
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       const saved = localStorage.getItem('butmac_theme');
@@ -123,13 +156,15 @@ export function App() {
   const { items: activeLevelVocab } = useLevelVocab(level);
 
   const isAdmin = isAdminAccount(activeAccount);
+  const standard: CurriculumStandard = store.standard ?? 'HSK 3.0';
 
   const navTabs = useMemo(() => {
+    const base = BASE_NAV_TAB_IDS.map((id) => ({ id, label: t.tabs[id] }));
     if (isAdmin) {
-      return [...BASE_NAV_TABS, { id: 'admin' as AppTab, label: 'Quản trị Admin' }];
+      return [...base, { id: 'admin' as AppTab, label: t.tabs.admin }];
     }
-    return BASE_NAV_TABS;
-  }, [isAdmin]);
+    return base;
+  }, [isAdmin, t]);
 
   const actor = useMemo(
     () => ({
@@ -139,11 +174,14 @@ export function App() {
     [activeAccount]
   );
 
-  // Seed default Admin account once & record visit
+  const { warningSecondsLeft, continueSession } = useSessionTimeout(activeAccount, () => {
+    void logoutAccount();
+    setActiveAccount(null);
+    setStore(loadStoreForUid(null));
+    navigate('auth', level);
+  });
+
   useEffect(() => {
-    void ensureAdminAccountSeeded().then((seeded) => {
-      setAccounts(seeded);
-    });
     if (visitLoggedRef.current) return;
     visitLoggedRef.current = true;
     recordVisit({
@@ -173,6 +211,7 @@ export function App() {
       const next = readRouteFromUrl();
       setLevel(next.level);
       setTab(next.tab);
+      setShowPinyin(next.level <= 4);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -212,12 +251,28 @@ export function App() {
   const navigate = (nextTab: AppTab, nextLevel: HskLevel = level) => {
     if (nextLevel !== level) {
       logEvent('level_switch', `Chuyển sang lộ trình HSK ${nextLevel}`, undefined, nextLevel);
+      setShowPinyin(nextLevel <= 4);
+    }
+    if (nextTab !== tab) {
+      setTabHistory((prev) => [...prev.slice(-10), tab]);
     }
     setLevel(nextLevel);
     setTab(nextTab);
     const url = routeUrl(nextLevel, nextTab);
-    if (window.location.search !== url) {
+    if (window.location.pathname + window.location.search !== url) {
       window.history.pushState(null, '', url);
+    }
+  };
+
+  const handleGoBack = () => {
+    const prev = tabHistory[tabHistory.length - 1];
+    if (prev && prev !== tab) {
+      setTabHistory((h) => h.slice(0, -1));
+      setTab(prev);
+      const url = routeUrl(level, prev);
+      window.history.pushState(null, '', url);
+    } else {
+      navigate('overview', level);
     }
   };
 
@@ -326,7 +381,11 @@ export function App() {
     const prevActor = actor;
     setActiveAccount(nextAccount);
     setAccounts(loadAccounts());
-    setStore(loadStoreForUid(nextAccount?.uid ?? null));
+    const loaded = loadStoreForUid(nextAccount?.uid ?? null);
+    setStore({
+      ...loaded,
+      streak: evaluateStreakOnLoad(loaded.streak, todayIso()),
+    });
 
     if (kind === 'register' && nextAccount) {
       logEvent(
@@ -349,6 +408,9 @@ export function App() {
       );
       recordVisit({ uid: nextAccount.uid, displayName: nextAccount.displayName, tab: 'auth', level });
       setVisits(loadVisits());
+      if (nextAccount.role === 'admin') {
+        navigate('admin', level);
+      }
     } else if (kind === 'logout') {
       logEvent('logout', 'Đăng xuất tài khoản', prevActor);
     }
@@ -421,40 +483,79 @@ export function App() {
   };
 
   const handleSetExamDate = (date: string, lv: HskLevel) => {
-    setStore((prev) => ({ ...prev, examDate: date, examLevel: lv }));
+    setStore((prev) => ({
+      ...prev,
+      examDate: date,
+      examLevel: lv,
+      examDates: { ...(prev.examDates ?? {}), [lv]: date },
+    }));
   };
 
-  const handleToggleDailyTask = (taskId: string) => {
-    const key = `${todayIso()}:${level}`;
+  const handleSubmitQuestAttempt = (taskId: string, attempt: QuestAttempt, lv: HskLevel) => {
+    const today = todayIso();
+    const key = `${today}:${lv}`;
+    const resultKey = `${key}:${taskId}`;
+    const meta = getLevelMeta(lv, standard);
+
     setStore((prev) => {
-      const existing = prev.dailyChecks[key] ?? [];
-      const next = existing.includes(taskId)
-        ? existing.filter((id) => id !== taskId)
-        : [...existing, taskId];
-      return { ...prev, dailyChecks: { ...prev.dailyChecks, [key]: next } };
+      const prevAttempt = prev.questResults?.[resultKey];
+      const nextAttempt: QuestAttempt = {
+        ...attempt,
+        attempts: (prevAttempt?.attempts ?? 0) + 1,
+      };
+
+      const prevChecks = prev.dailyChecks[key] ?? [];
+      const nextChecks = attempt.passed
+        ? Array.from(new Set([...prevChecks, taskId]))
+        : prevChecks.filter((id) => id !== taskId);
+
+      let nextStreak = recordStudyActivity(prev.streak, today, attempt.passed ? 25 : 5);
+      const allPassed = meta.dailyTasks.every((dt) => nextChecks.includes(dt.id));
+      if (allPassed) {
+        nextStreak = recordDailyCompletion(nextStreak, today, 50);
+      }
+
+      return {
+        ...prev,
+        dailyChecks: { ...prev.dailyChecks, [key]: nextChecks },
+        questResults: { ...(prev.questResults ?? {}), [resultKey]: nextAttempt },
+        streak: nextStreak,
+      };
     });
   };
 
   const handleSetMastery = (vocabId: string, state: MasteryState) => {
+    const today = todayIso();
     setStore((prev) => ({
       ...prev,
       vocabMastery: { ...prev.vocabMastery, [vocabId]: state },
+      streak: state === 'mastered' ? recordStudyActivity(prev.streak, today, 5) : prev.streak,
     }));
   };
 
   const handleMarkGrammarDone = (id: string) => {
+    const today = todayIso();
     setStore((prev) => {
       if (prev.grammarDone[id]) return prev;
       logEvent('grammar_done', `Hoàn thành điểm ngữ pháp ${id}`, undefined, level);
-      return { ...prev, grammarDone: { ...prev.grammarDone, [id]: true } };
+      return {
+        ...prev,
+        grammarDone: { ...prev.grammarDone, [id]: true },
+        streak: recordStudyActivity(prev.streak, today, 15),
+      };
     });
   };
 
   const handleMarkReadingDone = (id: string) => {
+    const today = todayIso();
     setStore((prev) => {
       if (prev.readingDone[id]) return prev;
       logEvent('reading_done', `Hoàn thành bài đọc hiểu ${id}`, undefined, level);
-      return { ...prev, readingDone: { ...prev.readingDone, [id]: true } };
+      return {
+        ...prev,
+        readingDone: { ...prev.readingDone, [id]: true },
+        streak: recordStudyActivity(prev.streak, today, 15),
+      };
     });
   };
 
@@ -466,9 +567,11 @@ export function App() {
   };
 
   const handleSaveSubmission = (entry: SavedWriting) => {
+    const today = todayIso();
     setStore((prev) => ({
       ...prev,
       savedWritings: [entry, ...prev.savedWritings].slice(0, 60),
+      streak: recordStudyActivity(prev.streak, today, 20),
     }));
     logEvent(
       'writing_saved',
@@ -479,19 +582,23 @@ export function App() {
   };
 
   const handleRecordSpeaking = (promptId: string, accuracy: number) => {
+    const today = todayIso();
     setStore((prev) => ({
       ...prev,
       speakingDone: {
         ...prev.speakingDone,
         [promptId]: Math.max(prev.speakingDone[promptId] ?? 0, accuracy),
       },
+      streak: recordStudyActivity(prev.streak, today, 10),
     }));
   };
 
   const handleSaveMockAttempt = (attempt: SavedMockAttempt) => {
+    const today = todayIso();
     setStore((prev) => ({
       ...prev,
       mockAttempts: [attempt, ...prev.mockAttempts].slice(0, 40),
+      streak: recordStudyActivity(prev.streak, today, 30),
     }));
     logEvent(
       'mock_completed',
@@ -509,6 +616,22 @@ export function App() {
     );
   };
 
+  const handleCompleteOnboarding = (profile: OnboardingProfile, nextStandard: CurriculumStandard) => {
+    setStore((prev) => ({
+      ...prev,
+      standard: nextStandard,
+      onboarding: profile,
+    }));
+    setLevel(profile.currentLevel);
+    setShowPinyin(profile.currentLevel <= 4);
+    setOnboardingOpen(false);
+    navigate('overview', profile.currentLevel);
+  };
+
+  const todayKey = `${todayIso()}:${level}`;
+  const todayTasks = getLevelMeta(level, standard).dailyTasks;
+  const todayDoneCount = (store.dailyChecks[todayKey] ?? []).length;
+
   return (
     <>
       <header className="app-header">
@@ -525,10 +648,8 @@ export function App() {
               笔墨
             </span>
             <div>
-              <div className="brand-title">Bút Mặc HSK</div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', fontWeight: 500 }}>
-                butmachsk.vercel.app
-              </div>
+              <div className="brand-title">{t.brandTitle}</div>
+              <div className="brand-sub">{t.brandSub}</div>
             </div>
           </a>
 
@@ -546,10 +667,23 @@ export function App() {
             ))}
           </div>
 
+          <div className="standard-toggle" role="group" aria-label={t.standardLabel}>
+            {(['HSK 2.0', 'HSK 3.0'] as CurriculumStandard[]).map((std) => (
+              <button
+                key={std}
+                type="button"
+                className={`chip-btn ${standard === std ? 'is-active' : ''}`}
+                onClick={() => setStore((prev) => ({ ...prev, standard: std }))}
+              >
+                {std}
+              </button>
+            ))}
+          </div>
+
           <div className="header-tools">
             <div className="search-wrap">
               <label htmlFor="global-search" className="sr-only">
-                Tìm từ vựng, ngữ pháp, bài đọc hoặc đề viết HSK 1–6
+                Tìm kiếm HSK 1–6
               </label>
               <span className="search-icon">
                 <SearchIcon size={15} />
@@ -560,7 +694,7 @@ export function App() {
                 type="search"
                 className="search-input"
                 value={query}
-                placeholder="Tìm chữ Hán, pinyin, nghĩa (phím /)..."
+                placeholder={t.searchPlaceholder}
                 onFocus={() => setSearchOpen(true)}
                 onBlur={() => window.setTimeout(() => setSearchOpen(false), 180)}
                 onChange={(e) => {
@@ -603,23 +737,36 @@ export function App() {
               )}
             </div>
 
+            <select
+              aria-label="Ngôn ngữ giao diện"
+              className="select select-compact"
+              value={lang}
+              onChange={(e) => setLang(e.target.value as UiLanguage)}
+            >
+              {(Object.keys(LANGUAGE_LABELS) as UiLanguage[]).map((code) => (
+                <option key={code} value={code}>
+                  {LANGUAGE_LABELS[code]}
+                </option>
+              ))}
+            </select>
+
             <button
               type="button"
               className="icon-btn"
               aria-pressed={showPinyin}
               onClick={() => setShowPinyin((v) => !v)}
             >
-              Phiên âm: {showPinyin ? 'Bật' : 'Tắt'}
+              {showPinyin ? t.pinyinOn : t.pinyinOff}
             </button>
 
             <button
               type="button"
               className="icon-btn"
-              aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label="Đổi giao diện sáng/tối"
+              onClick={() => setTheme((th) => (th === 'dark' ? 'light' : 'dark'))}
             >
               <SunMoonIcon size={15} dark={theme === 'dark'} />
-              <span>{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
+              <span>{theme === 'dark' ? t.lightTheme : t.darkTheme}</span>
             </button>
 
             <button
@@ -630,7 +777,7 @@ export function App() {
             >
               {activeAccount
                 ? `${activeAccount.displayName}${activeAccount.role === 'admin' ? ' (Admin)' : ''}`
-                : 'Đăng nhập / Đăng ký'}
+                : t.loginSignup}
             </button>
           </div>
         </div>
@@ -656,18 +803,50 @@ export function App() {
       </header>
 
       <main className="app-main">
+        {tab !== 'overview' && (
+          <div className="subnav-breadcrumb-bar">
+            <button type="button" className="btn btn-sm" onClick={handleGoBack}>
+              {t.backButton}
+            </button>
+            <nav className="breadcrumb" aria-label="Breadcrumb">
+              <button
+                type="button"
+                className="breadcrumb-link"
+                onClick={() => navigate('overview', level)}
+              >
+                {t.homeBreadcrumb}
+              </button>
+              <span aria-hidden="true">/</span>
+              <span>
+                HSK {level} ({standard})
+              </span>
+              <span aria-hidden="true">/</span>
+              <strong>{t.tabs[tab] ?? tab}</strong>
+            </nav>
+          </div>
+        )}
+
         {tab === 'overview' && (
           <OverviewView
             level={level}
+            standard={standard}
             store={store}
             onNavigate={navigate}
             onSetExamDate={handleSetExamDate}
-            onToggleDailyTask={handleToggleDailyTask}
+            onSubmitQuestAttempt={handleSubmitQuestAttempt}
+            onDismissMissedNotice={() =>
+              setStore((prev) => ({
+                ...prev,
+                streak: { ...prev.streak, missedResetFlag: false },
+              }))
+            }
+            onOpenOnboarding={() => setOnboardingOpen(true)}
           />
         )}
         {tab === 'vocab' && (
           <StudyGoalGate
             level={level}
+            standard={standard}
             moduleId="vocab"
             savedGoal={store.moduleGoals?.[`${level}:vocab`]}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('vocab', goal)}
@@ -676,6 +855,8 @@ export function App() {
               level={level}
               store={store}
               showPinyin={showPinyin}
+              voiceGender={store.voiceGender}
+              speechRate={store.speechRate}
               onSetMastery={handleSetMastery}
             />
           </StudyGoalGate>
@@ -683,6 +864,7 @@ export function App() {
         {tab === 'grammar' && (
           <StudyGoalGate
             level={level}
+            standard={standard}
             moduleId="grammar"
             savedGoal={store.moduleGoals?.[`${level}:grammar`]}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('grammar', goal)}
@@ -691,6 +873,8 @@ export function App() {
               level={level}
               store={store}
               showPinyin={showPinyin}
+              voiceGender={store.voiceGender}
+              speechRate={store.speechRate}
               onMarkGrammarDone={handleMarkGrammarDone}
             />
           </StudyGoalGate>
@@ -698,6 +882,7 @@ export function App() {
         {tab === 'reading' && (
           <StudyGoalGate
             level={level}
+            standard={standard}
             moduleId="reading"
             savedGoal={store.moduleGoals?.[`${level}:reading`]}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('reading', goal)}
@@ -706,6 +891,8 @@ export function App() {
               level={level}
               store={store}
               showPinyin={showPinyin}
+              voiceGender={store.voiceGender}
+              speechRate={store.speechRate}
               onMarkReadingDone={handleMarkReadingDone}
             />
           </StudyGoalGate>
@@ -713,6 +900,7 @@ export function App() {
         {tab === 'writing' && (
           <StudyGoalGate
             level={level}
+            standard={standard}
             moduleId="writing"
             savedGoal={store.moduleGoals?.[`${level}:writing`]}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('writing', goal)}
@@ -728,6 +916,7 @@ export function App() {
         {tab === 'speaking' && (
           <StudyGoalGate
             level={level}
+            standard={standard}
             moduleId="speaking"
             savedGoal={store.moduleGoals?.[`${level}:speaking`]}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('speaking', goal)}
@@ -736,6 +925,8 @@ export function App() {
               level={level}
               store={store}
               showPinyin={showPinyin}
+              voiceGender={store.voiceGender}
+              speechRate={store.speechRate}
               onRecordSpeakingScore={handleRecordSpeaking}
             />
           </StudyGoalGate>
@@ -743,23 +934,35 @@ export function App() {
         {tab === 'mock' && (
           <StudyGoalGate
             level={level}
+            standard={standard}
             moduleId="mock"
             savedGoal={store.moduleGoals?.[`${level}:mock`]}
             onConfirmGoal={(goal) => handleConfirmModuleGoal('mock', goal)}
           >
             <MockExamView
               level={level}
+              initialStandard={standard}
+              voiceGender={store.voiceGender}
+              speechRate={store.speechRate}
               previousAttempts={store.mockAttempts}
               onSaveAttempt={handleSaveMockAttempt}
               onNavigate={navigate}
             />
           </StudyGoalGate>
         )}
+        {tab === 'profile' && (
+          <ProfileView
+            store={store}
+            activeLevel={level}
+            userName={actor.displayName}
+            onImportStore={(next) => setStore(next)}
+          />
+        )}
         {tab === 'ranking' && (
           <RankingView
-            accounts={accounts}
             activeAccount={activeAccount}
             activeStore={store}
+            accounts={accounts}
             onNavigate={navigate}
           />
         )}
@@ -805,13 +1008,67 @@ export function App() {
         {tab === 'privacy' && <PrivacyView onNavigate={navigate} />}
       </main>
 
+      <FloatingGoalBubble
+        level={level}
+        standard={standard}
+        examDate={store.examDates?.[level] ?? ''}
+        streakCurrent={store.streak.current}
+        doneTasks={todayDoneCount}
+        totalTasks={todayTasks.length}
+        dailyMinutes={store.onboarding.dailyMinutes || 30}
+        onUpdateGoal={({ level: nextLv, standard: nextStd, examDate, dailyMinutes }) => {
+          setStore((prev) => ({
+            ...prev,
+            standard: nextStd,
+            examDate,
+            examLevel: nextLv,
+            examDates: { ...(prev.examDates ?? {}), [nextLv]: examDate },
+            onboarding: {
+              ...prev.onboarding,
+              currentLevel: nextLv,
+              dailyMinutes,
+              updatedAt: new Date().toISOString(),
+            },
+          }));
+          navigate(tab, nextLv);
+        }}
+      />
+
+      {onboardingOpen && (
+        <OnboardingModal
+          initialProfile={store.onboarding}
+          initialStandard={standard}
+          onComplete={handleCompleteOnboarding}
+          onSkip={() => {
+            setStore((prev) => ({
+              ...prev,
+              onboarding: { ...prev.onboarding, completed: true },
+            }));
+            setOnboardingOpen(false);
+          }}
+        />
+      )}
+
+      {warningSecondsLeft !== null && (
+        <SessionTimeoutModal
+          secondsLeft={warningSecondsLeft}
+          onContinue={continueSession}
+          onLogoutNow={() => {
+            void logoutAccount();
+            setActiveAccount(null);
+            setStore(loadStoreForUid(null));
+            navigate('auth', level);
+          }}
+        />
+      )}
+
       {!cookieConsent && (
         <aside className="cookie-banner" role="dialog" aria-label="Thông báo Cookie và lưu trữ dữ liệu">
           <div className="cookie-banner-inner">
             <div style={{ flex: '1 1 380px' }}>
               <strong>Thông báo Lưu trữ &amp; Bảo vệ Dữ liệu Cá nhân (butmachsk.vercel.app)</strong>
               <p className="page-meta" style={{ margin: '3px 0 0' }}>
-                Tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 &amp; NĐ 13/2023/NĐ-CP: Website dùng lưu trữ trình duyệt để lưu tiến độ học và thống kê phiên. Xem{' '}
+                Website lưu tiến độ học tập an toàn trên trình duyệt của bạn. Xem{' '}
                 <a
                   href={routeUrl(level, 'privacy')}
                   onClick={(e) => {
@@ -847,7 +1104,7 @@ export function App() {
       <footer className="app-footer">
         <div className="footer-inner">
           <span>
-            <strong>butmachsk.vercel.app</strong> (Bút Mặc HSK · 笔墨 HSK) — HSK 3.0 Cấp 1–4 (《新HSK教程》) &amp; HSK 2.0 Cấp 5–6 ({HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ · 24 đề thi thử).
+            <strong>Bút Mặc HSK · 笔墨 HSK</strong> (butmachsk.vercel.app) — Lộ trình chuẩn HSK 2.0 &amp; HSK 3.0 từ Cấp 1 đến Cấp 6 ({HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ · 24 đề thi thử).
           </span>
           <div className="row" style={{ gap: 14 }}>
             <a
@@ -857,9 +1114,9 @@ export function App() {
                 navigate('privacy', level);
               }}
             >
-              Chính sách bảo mật &amp; Điều khoản ({PRIVACY_POLICY_VERSION})
+              Chính sách bảo mật &amp; Điều khoản
             </a>
-            <span>Liên hệ DPO: privacy@butmachsk.io</span>
+            <span>Hỗ trợ: privacy@butmachsk.io</span>
           </div>
         </div>
       </footer>

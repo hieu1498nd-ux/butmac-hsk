@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { LEVEL_META } from '../data/levels';
-import type { HskLevel, ModuleGoal, StudyModuleId } from '../types';
+import { getLevelMeta } from '../data/levels';
+import type { CurriculumStandard, HskLevel, ModuleGoal, StudyModuleId } from '../types';
 import { defaultGoalForLevel, generateStudyPlan, MODULE_TITLES } from '../utils/studyPlan';
 
 interface StudyGoalGateProps {
   level: HskLevel;
+  standard?: CurriculumStandard;
   moduleId: StudyModuleId;
   savedGoal?: ModuleGoal;
   onConfirmGoal: (goal: ModuleGoal) => void;
@@ -13,12 +14,13 @@ interface StudyGoalGateProps {
 
 export function StudyGoalGate({
   level,
+  standard = 'HSK 3.0',
   moduleId,
   savedGoal,
   onConfirmGoal,
   children,
 }: StudyGoalGateProps) {
-  const meta = LEVEL_META[level];
+  const meta = getLevelMeta(level, standard);
   const info = MODULE_TITLES[moduleId];
   const defaults = useMemo(() => defaultGoalForLevel(level), [level]);
 

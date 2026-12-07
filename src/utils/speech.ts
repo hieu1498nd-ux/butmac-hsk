@@ -1,22 +1,62 @@
+import type { SpeechSpeed, VoiceGender } from '../types';
+
+export type { SpeechSpeed, VoiceGender };
+
 export function canSpeakZh(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
-export function speakZh(text: string, rate = 0.95, onEnd?: () => void): boolean {
+const FEMALE_HINTS = ['tingting', 'xiaoxiao', 'meijia', 'lili', 'xiaoyi', 'yaoyao', 'huihui', 'sin-ji', 'female', 'woman'];
+const MALE_HINTS = ['yunjian', 'yunxi', 'yunyang', 'kangkang', 'sinji', 'zhiwei', 'dann', 'male', 'man'];
+
+function pickChineseVoice(voices: SpeechSynthesisVoice[], gender: VoiceGender): SpeechSynthesisVoice | null {
+  const zhVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('zh'));
+  if (!zhVoices.length) return null;
+
+  const hints = gender === 'male' ? MALE_HINTS : FEMALE_HINTS;
+  const matched = zhVoices.find((v) =>
+    hints.some((h) => v.name.toLowerCase().includes(h))
+  );
+  if (matched) return matched;
+
+  const zhCn = zhVoices.find((v) => v.lang.toLowerCase() === 'zh-cn');
+  return zhCn ?? zhVoices[0];
+}
+
+export interface SpeakOptions {
+  rate?: number;
+  gender?: VoiceGender;
+  onEnd?: () => void;
+}
+
+export function speakZh(
+  text: string,
+  rateOrOptions: number | SpeakOptions = 1,
+  onEndLegacy?: () => void
+): boolean {
   if (!canSpeakZh()) return false;
   window.speechSynthesis.cancel();
+
+  const opts: SpeakOptions =
+    typeof rateOrOptions === 'number'
+      ? { rate: rateOrOptions, gender: 'female', onEnd: onEndLegacy }
+      : rateOrOptions;
+
+  const rate = opts.rate ?? 1;
+  const gender = opts.gender ?? 'female';
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = 'zh-CN';
   utter.rate = rate;
+  // Subtle pitch distinction so Nam/Nữ toggle always sounds distinct even when browser has only one zh-CN voice
+  utter.pitch = gender === 'male' ? 0.84 : 1.06;
 
   const voices = window.speechSynthesis.getVoices();
-  const zhVoice =
-    voices.find((v) => v.lang.toLowerCase() === 'zh-cn') ??
-    voices.find((v) => v.lang.toLowerCase().startsWith('zh'));
+  const zhVoice = pickChineseVoice(voices, gender);
   if (zhVoice) utter.voice = zhVoice;
-  if (onEnd) {
-    utter.onend = onEnd;
-    utter.onerror = onEnd;
+
+  if (opts.onEnd) {
+    utter.onend = opts.onEnd;
+    utter.onerror = opts.onEnd;
   }
   window.speechSynthesis.speak(utter);
   return true;

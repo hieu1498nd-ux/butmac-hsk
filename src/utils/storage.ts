@@ -1,4 +1,5 @@
-import type { HskLevel, StudyStore } from '../types';
+import type { CurriculumStandard, HskLevel, OnboardingProfile, StudyStore } from '../types';
+import { defaultStreak } from './streak';
 
 const GUEST_STORE_KEY = 'butmac_hsk_store_v1';
 
@@ -6,12 +7,29 @@ function keyForUid(uid: string | null): string {
   return uid ? `butmac_hsk_store_u_${uid}` : GUEST_STORE_KEY;
 }
 
+export function defaultOnboarding(): OnboardingProfile {
+  return {
+    completed: false,
+    currentLevel: 1,
+    goalType: 'certificate',
+    dailyMinutes: 30,
+    standard: 'HSK 3.0',
+  };
+}
+
 export function defaultStore(): StudyStore {
   return {
+    standard: 'HSK 3.0',
     examDate: '',
+    examDates: {},
     examLevel: 1,
+    onboarding: defaultOnboarding(),
     moduleGoals: {},
     dailyChecks: {},
+    questResults: {},
+    streak: defaultStreak(),
+    voiceGender: 'female',
+    speechRate: 1,
     vocabMastery: {},
     grammarDone: {},
     readingDone: {},
@@ -22,15 +40,35 @@ export function defaultStore(): StudyStore {
   };
 }
 
+export function isValidStandard(value: unknown): value is CurriculumStandard {
+  return value === 'HSK 2.0' || value === 'HSK 3.0';
+}
+
 export function loadStoreForUid(uid: string | null): StudyStore {
   try {
     const raw = localStorage.getItem(keyForUid(uid));
     if (!raw) return defaultStore();
     const parsed = JSON.parse(raw) as Partial<StudyStore>;
+    const base = defaultStore();
+    const examLevel = isValidLevel(parsed.examLevel) ? parsed.examLevel : 1;
+    const examDates: Partial<Record<HskLevel, string>> = { ...(parsed.examDates ?? {}) };
+    if (parsed.examDate && !examDates[examLevel]) {
+      examDates[examLevel] = parsed.examDate;
+    }
     return {
-      ...defaultStore(),
+      ...base,
       ...parsed,
-      examLevel: isValidLevel(parsed.examLevel) ? parsed.examLevel : 1,
+      standard: isValidStandard(parsed.standard) ? parsed.standard : 'HSK 3.0',
+      examLevel,
+      examDates,
+      examDate: examDates[examLevel] ?? parsed.examDate ?? '',
+      onboarding: { ...base.onboarding, ...(parsed.onboarding ?? {}) },
+      streak: { ...base.streak, ...(parsed.streak ?? {}) },
+      voiceGender: parsed.voiceGender === 'male' ? 'male' : 'female',
+      speechRate:
+        parsed.speechRate === 0.75 || parsed.speechRate === 1 || parsed.speechRate === 1.25
+          ? parsed.speechRate
+          : 1,
     };
   } catch {
     return defaultStore();

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { SPEAKING_PROMPTS } from '../data/speaking';
-import type { HskLevel, StudyStore } from '../types';
+import { getMergedSpeaking } from '../services/cms';
+import type { HskLevel, SpeechSpeed, StudyStore, VoiceGender } from '../types';
 import { TonePinyin } from '../components/TonePinyin';
 import { MicIcon, VolumeIcon } from '../components/Icons';
-import { scoreChineseSimilarity } from '../utils/chinese';
+import { analyzeSpeakingPronunciation, scoreChineseSimilarity } from '../utils/chinese';
 import {
   canRecognizeZh,
   canSpeakZh,
@@ -16,6 +16,8 @@ interface SpeakingViewProps {
   level: HskLevel;
   store: StudyStore;
   showPinyin: boolean;
+  voiceGender?: VoiceGender;
+  speechRate?: SpeechSpeed;
   onRecordSpeakingScore: (promptId: string, accuracy: number) => void;
 }
 
@@ -30,11 +32,14 @@ export function SpeakingView({
   level,
   store,
   showPinyin,
+  voiceGender = 'female',
+  speechRate = 1,
   onRecordSpeakingScore,
 }: SpeakingViewProps) {
-  const prompts = SPEAKING_PROMPTS.filter((p) => p.level === level);
+  const prompts = getMergedSpeaking(level);
   const [selectedId, setSelectedId] = useState(prompts[0]?.id ?? '');
-  const [rate, setRate] = useState(0.9);
+  const [rate, setRate] = useState<number>(speechRate);
+  const [gender, setGender] = useState<VoiceGender>(voiceGender);
   const [textSize, setTextSize] = useState<'md' | 'lg' | 'xl'>('lg');
   const [recording, setRecording] = useState(false);
   const [transcript, setTranscript] = useState('');
@@ -57,6 +62,11 @@ export function SpeakingView({
 
   const speechApiReady = canRecognizeZh();
   const similarity = scoreChineseSimilarity(transcript, prompt.referenceZh);
+  const pronunciation = analyzeSpeakingPronunciation(
+    transcript,
+    prompt.referenceZh,
+    prompt.referencePy
+  );
 
   const toggleRecording = () => {
     if (recording) {
@@ -86,7 +96,7 @@ export function SpeakingView({
 
     if (!rec) {
       setSpeechError(
-        'Trình duyệt này không hỗ trợ Web Speech Recognition (khuyên dùng Chrome hoặc Edge). Bạn vẫn có thể nghe mẫu và tự gõ câu trả lời để đối chiếu.'
+        'Trình duyệt hiện tại chưa hỗ trợ thu âm trực tiếp (khuyên dùng Chrome hoặc Edge). Bạn vẫn có thể nghe mẫu và gõ câu trả lời để tự đối chiếu.'
       );
       return;
     }
@@ -183,7 +193,7 @@ export function SpeakingView({
             type="button"
             className="btn btn-primary"
             disabled={!canSpeakZh()}
-            onClick={() => speakZh(prompt.audioZh, rate)}
+            onClick={() => speakZh(prompt.audioZh, { rate, gender })}
           >
             <VolumeIcon size={17} /> Nghe câu đọc mẫu
           </button>
@@ -191,9 +201,9 @@ export function SpeakingView({
             type="button"
             className="btn"
             disabled={!canSpeakZh()}
-            onClick={() => speakZh(prompt.audioZh, 0.72)}
+            onClick={() => speakZh(prompt.audioZh, { rate: 0.75, gender })}
           >
-            <VolumeIcon size={16} /> Nghe chậm (0.72x)
+            <VolumeIcon size={16} /> Nghe chậm (0.75x)
           </button>
           <label htmlFor="speak-rate" className="sr-only">
             Tốc độ đọc mẫu
@@ -205,9 +215,17 @@ export function SpeakingView({
             onChange={(e) => setRate(Number(e.target.value))}
           >
             <option value={0.75}>0.75x chậm</option>
-            <option value={0.9}>0.9x rõ ràng</option>
-            <option value={1.0}>1.0x chuẩn thi</option>
-            <option value={1.12}>1.12x nhanh</option>
+            <option value={1}>1.0x chuẩn</option>
+            <option value={1.25}>1.25x nhanh</option>
+          </select>
+          <select
+            aria-label="Giọng đọc mẫu"
+            className="select"
+            value={gender}
+            onChange={(e) => setGender(e.target.value as VoiceGender)}
+          >
+            <option value="female">Giọng Nữ</option>
+            <option value="male">Giọng Nam</option>
           </select>
           <button
             type="button"
@@ -238,7 +256,7 @@ export function SpeakingView({
 
           {!speechApiReady && (
             <div className="notice notice-warn">
-              Trình duyệt hiện tại không có API nhận diện giọng nói. Bạn vẫn có thể gõ nội dung vừa nói vào ô bên dưới để chấm độ khớp chữ Hán.
+              Trình duyệt hiện tại chưa hỗ trợ thu âm tự động. Bạn vẫn có thể nghe câu mẫu và gõ nội dung vừa đọc vào ô bên dưới để chấm độ chính xác từng chữ.
             </div>
           )}
           {speechError && <div className="notice notice-err">{speechError}</div>}
@@ -264,26 +282,50 @@ export function SpeakingView({
 
         <aside className="stack-md">
           <section className="band stack-sm">
-            <h3 style={{ margin: 0, fontSize: '1.02rem' }}>Đánh giá độ khớp câu mẫu</h3>
+            <h3 style={{ margin: 0, fontSize: '1.02rem' }}>Chấm điểm phát âm & Thanh điệu</h3>
             <p className="page-meta" style={{ margin: 0 }}>
-              Chỉ số so khớp đếm số chữ Hán trùng với câu tham khảo để phản hồi tức thì tốc độ và độ đầy đủ ý.
+              Hệ thống đối chiếu từng chữ Hán bạn đọc với câu mẫu để chỉ ra âm tiết cần luyện thêm.
             </p>
             <dl className="spec-grid">
               <div>
-                <dt>Khớp lần này</dt>
-                <dd>{similarity.percent}%</dd>
+                <dt>Độ chính xác lần này</dt>
+                <dd>{pronunciation.percent}%</dd>
               </div>
               <div>
-                <dt>Số chữ Hán trùng</dt>
+                <dt>Số chữ Hán khớp</dt>
                 <dd>
                   {similarity.matchedChars}/{similarity.totalChars} chữ
                 </dd>
               </div>
               <div>
-                <dt>Mức tốt nhất đã lưu</dt>
+                <dt>Điểm cao nhất</dt>
                 <dd>{bestScore !== undefined ? `${bestScore}%` : 'Chưa có'}</dd>
               </div>
             </dl>
+            {transcript.trim() && (
+              <div className="stack-xs" style={{ marginTop: 6 }}>
+                <div className="pronunciation-tokens">
+                  {pronunciation.tokens.map((tk, i) => (
+                    <span
+                      key={i}
+                      className={`pron-token ${tk.status === 'match' ? 'is-ok' : 'is-miss'}`}
+                      title={
+                        tk.status === 'match'
+                          ? `Phát âm khớp (${tk.pinyin})`
+                          : `Chưa khớp (${tk.pinyin}) — cần đọc rõ lại`
+                      }
+                    >
+                      {tk.char}
+                    </span>
+                  ))}
+                </div>
+                {pronunciation.feedbackTips.map((tip, i) => (
+                  <p key={i} className="muted small" style={{ margin: 0 }}>
+                    • {tip}
+                  </p>
+                ))}
+              </div>
+            )}
           </section>
 
           {showRef && (
@@ -293,7 +335,7 @@ export function SpeakingView({
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
-                  onClick={() => speakZh(prompt.referenceZh, rate)}
+                  onClick={() => speakZh(prompt.referenceZh, { rate, gender })}
                 >
                   <VolumeIcon size={14} /> Nghe mẫu
                 </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { GRAMMAR_BANK } from '../data/grammar';
-import type { HskLevel, StudyStore } from '../types';
+import { getMergedGrammar } from '../services/cms';
+import type { HskLevel, SpeechSpeed, StudyStore, VoiceGender } from '../types';
 import { TonePinyin } from '../components/TonePinyin';
 import { VolumeIcon } from '../components/Icons';
 import { speakZh } from '../utils/speech';
@@ -9,11 +9,20 @@ interface GrammarViewProps {
   level: HskLevel;
   store: StudyStore;
   showPinyin: boolean;
+  voiceGender?: VoiceGender;
+  speechRate?: SpeechSpeed;
   onMarkGrammarDone: (id: string) => void;
 }
 
-export function GrammarView({ level, store, showPinyin, onMarkGrammarDone }: GrammarViewProps) {
-  const items = GRAMMAR_BANK.filter((g) => g.level === level);
+export function GrammarView({
+  level,
+  store,
+  showPinyin,
+  voiceGender = 'female',
+  speechRate = 1,
+  onMarkGrammarDone,
+}: GrammarViewProps) {
+  const items = getMergedGrammar(level);
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
   return (
@@ -62,7 +71,7 @@ export function GrammarView({ level, store, showPinyin, onMarkGrammarDone }: Gra
                         type="button"
                         className="btn btn-sm"
                         aria-label={`Nghe câu ví dụ ${i + 1}`}
-                        onClick={() => speakZh(ex.zh, 0.9)}
+                        onClick={() => speakZh(ex.zh, { rate: speechRate, gender: voiceGender })}
                       >
                         <VolumeIcon size={14} /> Nghe
                       </button>

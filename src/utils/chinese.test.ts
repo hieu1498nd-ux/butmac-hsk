@@ -7,11 +7,15 @@ import { GRAMMAR_BANK } from '../data/grammar';
 import { READING_PASSAGES } from '../data/reading';
 import { WRITING_PROMPTS } from '../data/writing';
 import { SPEAKING_PROMPTS } from '../data/speaking';
-import { DEFAULT_ADMIN_EMAIL, evaluatePasswordStrength, validateRegistrationInput } from '../services/auth';
+import { ADMIN_ACCOUNT_UID, evaluatePasswordStrength, validateRegistrationInput } from '../services/auth';
+import { getLevelMeta } from '../data/levels';
+import { gradeQuestSubmission, QUEST_PASS_THRESHOLD } from './quests';
+import { defaultStreak, evaluateStreakOnLoad, recordDailyCompletion } from './streak';
 import { aggregateTraffic, computeStudyScore, toDayBucket, toMonthBucket, toWeekBucket } from '../services/analytics';
 import { generateStudyPlan } from './studyPlan';
 import { defaultStore } from './storage';
 import {
+  analyzeSpeakingPronunciation,
   autoFormatComposition,
   buildGridRows,
   checkCompositionLayout,
@@ -19,6 +23,7 @@ import {
   detectPinyinTone,
   foldText,
   FULLWIDTH_SPACE,
+  sanitizeText,
   scoreChineseSimilarity,
 } from './chinese';
 
@@ -175,7 +180,12 @@ describe('chinese study utilities', () => {
       ageConfirmed: true,
     });
     expect(ok).toBeNull();
-    expect(DEFAULT_ADMIN_EMAIL).toBe('admin@butmachsk.io');
+    expect(ADMIN_ACCOUNT_UID).toBe('admin-butmac-root');
+    const authSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'services', 'auth.ts'),
+      'utf8'
+    );
+    expect(authSource).not.toContain('ButMac@Admin2026!');
   });
 
   it('configures Vercel deployment for butmachsk.vercel.app without GitHub username in web links', () => {
@@ -234,5 +244,62 @@ describe('chinese study utilities', () => {
     // 2*2 + 15 + 20 + (30 + 50) = 119
     expect(res.totalPoints).toBe(119);
     expect(res.avgMockScore).toBe(100);
+  });
+
+  it('matches official Hanban HSK 2.0 and HSK 3.0 word counts & passing scores', () => {
+    expect(getLevelMeta(1, 'HSK 2.0').cumulativeWords).toBe(150);
+    expect(getLevelMeta(1, 'HSK 2.0').passingScore).toBe(120);
+    expect(getLevelMeta(1, 'HSK 2.0').totalScore).toBe(200);
+    expect(getLevelMeta(6, 'HSK 2.0').cumulativeWords).toBe(5000);
+
+    expect(getLevelMeta(1, 'HSK 3.0').cumulativeWords).toBe(500);
+    expect(getLevelMeta(1, 'HSK 3.0').passingScore).toBe(180);
+    expect(getLevelMeta(1, 'HSK 3.0').totalScore).toBe(300);
+    expect(getLevelMeta(2, 'HSK 3.0').cumulativeWords).toBe(1272);
+    expect(getLevelMeta(3, 'HSK 3.0').cumulativeWords).toBe(2245);
+    expect(getLevelMeta(4, 'HSK 3.0').cumulativeWords).toBe(3245);
+    expect(getLevelMeta(5, 'HSK 3.0').cumulativeWords).toBe(4316);
+    expect(getLevelMeta(6, 'HSK 3.0').cumulativeWords).toBe(5456);
+  });
+
+  it('enforces 70% threshold on Daily Quest micro-tests and Duolingo-style streak reset', () => {
+    const qs = [
+      { id: 'q1', prompt: 'A', options: ['x', 'y'], answerIndex: 0, explanation: '' },
+      { id: 'q2', prompt: 'B', options: ['x', 'y'], answerIndex: 0, explanation: '' },
+      { id: 'q3', prompt: 'C', options: ['x', 'y'], answerIndex: 0, explanation: '' },
+      { id: 'q4', prompt: 'D', options: ['x', 'y'], answerIndex: 0, explanation: '' },
+    ];
+    const fail = gradeQuestSubmission(qs, { q1: 0, q2: 0, q3: 1, q4: 1 });
+    expect(fail.scorePercent).toBe(50);
+    expect(fail.passed).toBe(false);
+    expect(fail.wrongIndices).toEqual([2, 3]);
+
+    const pass = gradeQuestSubmission(qs, { q1: 0, q2: 0, q3: 0, q4: 1 });
+    expect(pass.scorePercent).toBe(75);
+    expect(pass.passed).toBe(QUEST_PASS_THRESHOLD <= 75);
+
+    const s0 = defaultStreak();
+    const s1 = recordDailyCompletion(s0, '2026-12-01');
+    expect(s1.current).toBe(1);
+    const s2 = recordDailyCompletion(s1, '2026-12-02');
+    expect(s2.current).toBe(2);
+    // Missed 2026-12-03, open on 2026-12-04 -> resets to 0
+    const sMissed = evaluateStreakOnLoad(s2, '2026-12-04');
+    expect(sMissed.current).toBe(0);
+    expect(sMissed.missedResetFlag).toBe(true);
+  });
+
+  it('analyzes pronunciation tokens, sanitizes XSS input, and excludes /api/ from Vercel SPA rewrite', () => {
+    const pron = analyzeSpeakingPronunciation('你好我叫小明', '你好我叫大明', 'nǐ hǎo wǒ jiào dà míng');
+    expect(pron.tokens.length).toBe(6);
+    expect(pron.tokens[4].status).toBe('mismatch');
+    expect(pron.percent).toBeGreaterThan(70);
+
+    expect(sanitizeText('<script>alert(1)</script>Minh')).toBe('scriptalert(1)/scriptMinh');
+
+    const vercelCfg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8')
+    ) as { rewrites: Array<{ source: string }> };
+    expect(vercelCfg.rewrites[0].source).toContain('api/');
   });
 });

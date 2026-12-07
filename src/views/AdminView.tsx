@@ -1,34 +1,56 @@
 import { useMemo, useState } from 'react';
+import { BarChartSvg } from '../components/SimpleCharts';
+import {
+  ADMIN_ACCOUNT_UID,
+  changeAdminPasswordViaApi,
+  deleteAccountAndData,
+  isAdminAccount,
+  loadSystemSettings,
+  registerLocalAccount,
+  saveSystemSettings,
+  updateAccountRole,
+} from '../services/auth';
+import { aggregateTraffic, computeStudyScore, toDayBucket } from '../services/analytics';
+import {
+  deleteCmsItem,
+  getMergedGrammar,
+  getMergedMocks,
+  getMergedReading,
+  getMergedSpeaking,
+  loadCmsOverrides,
+  upsertCmsGrammar,
+  upsertCmsMockQuestion,
+  upsertCmsReading,
+  upsertCmsSpeaking,
+  upsertCmsVocab,
+} from '../services/cms';
 import type {
   ActivityEvent,
   AppTab,
+  HskLevel,
+  SystemSettings,
   UserAccount,
   UserRole,
   VisitEvent,
 } from '../types';
-import {
-  changeAccountPassword,
-  DEFAULT_ADMIN_UID,
-  deleteAccountAndData,
-  isAdminAccount,
-  registerLocalAccount,
-  updateAccountRole,
-} from '../services/auth';
-import { aggregateTraffic, computeStudyScore, toDayBucket, toMonthBucket } from '../services/analytics';
 import { loadStoreForUid } from '../utils/storage';
-import { MOCK_EXAMS_HSK2, MOCK_EXAMS_HSK3 } from '../data/mocks';
-import { HSK2_TOTAL_WORDS } from '../data/vocabLoader';
-import { BarChartSvg } from '../components/SimpleCharts';
 
 interface AdminViewProps {
   activeAccount: UserAccount | null;
   accounts: UserAccount[];
   visits: VisitEvent[];
   activities: ActivityEvent[];
-  onRefreshAccounts: (next: UserAccount[], auditDetail: string, action?: ActivityEvent['action']) => void;
+  onRefreshAccounts: (
+    next: UserAccount[],
+    auditDetail: string,
+    action?: ActivityEvent['action']
+  ) => void;
   onToggleAccountStatus: (uid: string) => void;
   onNavigate: (tab: AppTab) => void;
 }
+
+type AdminSection = 'overview' | 'learners' | 'cms' | 'settings';
+type CmsKind = 'vocab' | 'grammar' | 'reading' | 'speaking' | 'mock';
 
 export function AdminView({
   activeAccount,
@@ -39,550 +61,853 @@ export function AdminView({
   onToggleAccountStatus,
   onNavigate,
 }: AdminViewProps) {
+  const isAdmin = isAdminAccount(activeAccount);
+  const [section, setSection] = useState<AdminSection>('overview');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  // Create learner form
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPass, setNewPass] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('learner');
-  const [adminPassNew, setAdminPassNew] = useState('');
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [pendingDeleteUid, setPendingDeleteUid] = useState<string | null>(null);
 
-  const isAdmin = isAdminAccount(activeAccount);
+  // CMS state
+  const [cmsKind, setCmsKind] = useState<CmsKind>('vocab');
+  const [cmsLevel, setCmsLevel] = useState<HskLevel>(1);
+  const [cmsTick, setCmsTick] = useState(0);
+
+  // CMS Vocab fields
+  const [vHanzi, setVHanzi] = useState('');
+  const [vPinyin, setVPinyin] = useState('');
+  const [vMeaning, setVMeaning] = useState('');
+  const [vHanViet, setVHanViet] = useState('');
+
+  // CMS Grammar fields
+  const [gTitle, setGTitle] = useState('');
+  const [gPattern, setGPattern] = useState('');
+  const [gExplain, setGExplain] = useState('');
+
+  // CMS Reading fields
+  const [rTitleZh, setRTitleZh] = useState('');
+  const [rTitleVi, setRTitleVi] = useState('');
+  const [rSentenceZh, setRSentenceZh] = useState('');
+  const [rSentenceVi, setRSentenceVi] = useState('');
+
+  // CMS Speaking fields
+  const [sTitle, setSTitle] = useState('');
+  const [sPromptVi, setSPromptVi] = useState('');
+  const [sAudioZh, setSAudioZh] = useState('');
+  const [sRefZh, setSRefZh] = useState('');
+
+  // CMS Mock question fields
+  const [mExamId, setMExamId] = useState('hsk30-l1-set1');
+  const [mSection, setMSection] = useState<'listening' | 'reading'>('reading');
+  const [mPromptZh, setMPromptZh] = useState('');
+  const [mOptA, setMOptA] = useState('');
+  const [mOptB, setMOptB] = useState('');
+  const [mOptC, setMOptC] = useState('');
+  const [mAnsIdx, setMAnsIdx] = useState(0);
+
+  // System settings & password change
+  const [sysSettings, setSysSettings] = useState<SystemSettings>(() => loadSystemSettings());
+  const [newAdminPass, setNewAdminPass] = useState('');
+  const [generatedHashHint, setGeneratedHashHint] = useState('');
+
   const now = new Date();
   const todayKey = toDayBucket(now);
-  const monthKey = toMonthBucket(now);
-
   const dailyBuckets = useMemo(() => aggregateTraffic(visits, 'daily', now), [visits]);
 
   const enrichedAccounts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return accounts
-      .filter((a) => {
-        if (roleFilter !== 'all' && a.role !== roleFilter) return false;
-        if (!q) return true;
-        return (
-          a.displayName.toLowerCase().includes(q) ||
-          a.email.toLowerCase().includes(q) ||
-          a.uid.toLowerCase().includes(q)
-        );
-      })
       .map((acc) => {
         const st = loadStoreForUid(acc.uid);
         const score = computeStudyScore(st);
-        return { acc, score, store: st };
-      });
+        const totalMocks = st.mockAttempts.length;
+        return {
+          ...acc,
+          score: score.totalPoints,
+          streak: st.streak.current,
+          totalMocks,
+        };
+      })
+      .filter((a) => (roleFilter === 'all' ? true : a.role === roleFilter))
+      .filter(
+        (a) =>
+          !q ||
+          a.displayName.toLowerCase().includes(q) ||
+          a.email.toLowerCase().includes(q)
+      );
   }, [accounts, search, roleFilter]);
+
+  const metrics = useMemo(() => {
+    const learners = accounts.filter((a) => a.role === 'learner');
+    const activeToday = accounts.filter((a) => a.lastLoginAt.startsWith(todayKey)).length;
+    const withStreak = learners.filter((a) => loadStoreForUid(a.uid).streak.current > 0).length;
+    const retentionPct = learners.length ? Math.round((withStreak / learners.length) * 100) : 0;
+    const totalMocks = accounts.reduce(
+      (sum, a) => sum + loadStoreForUid(a.uid).mockAttempts.length,
+      0
+    );
+    return {
+      totalLearners: learners.length,
+      activeToday,
+      retentionPct,
+      totalMocks,
+    };
+  }, [accounts, todayKey]);
+
+  const cmsOverrides = useMemo(() => loadCmsOverrides(), [cmsTick]);
+  const levelExams = useMemo(() => getMergedMocks(cmsLevel), [cmsLevel, cmsTick]);
 
   if (!isAdmin) {
     return (
-      <div className="stack-lg">
-        <div className="page-head">
-          <div>
-            <h1>Khu vực Quản trị Website (Admin Only)</h1>
-            <p className="page-meta">
-              Trang này được bảo vệ theo cơ chế phân quyền vai trò (RBAC) trên butmachsk.vercel.app.
-            </p>
-          </div>
+      <div className="band stack-md">
+        <span className="eyebrow">Khu vực bảo vệ phân quyền (/admin)</span>
+        <h1 style={{ margin: 0 }}>Quyền truy cập Quản trị viên</h1>
+        <p className="muted">
+          Trang quản trị chỉ dành cho tài khoản Quản trị viên đã xác thực hợp lệ. Vui lòng đăng nhập bằng tài khoản Quản trị viên để tiếp tục.
+        </p>
+        <div className="row">
+          <button type="button" className="btn btn-primary" onClick={() => onNavigate('auth')}>
+            Đến trang Đăng nhập
+          </button>
+          <button type="button" className="btn" onClick={() => onNavigate('overview')}>
+            Quay về Trang chủ
+          </button>
         </div>
-        <section className="band stack-md">
-          <div className="notice notice-err">
-            <strong>Quyền truy cập bị từ chối:</strong> Chỉ tài khoản có vai trò{' '}
-            <strong>Quản trị viên (ADMIN)</strong> mới được phép quản lý người dùng, xuất dữ liệu kiểm toán và cấu hình website.
-          </div>
-          <div className="row">
-            <button type="button" className="btn btn-primary" onClick={() => onNavigate('auth')}>
-              Đăng nhập tài khoản Quản trị viên
-            </button>
-            <button type="button" className="btn" onClick={() => onNavigate('overview')}>
-              Quay về Tổng quan
-            </button>
-          </div>
-        </section>
       </div>
     );
   }
 
-  const totalLearners = accounts.filter((a) => a.role === 'learner').length;
-  const totalAdmins = accounts.filter((a) => a.role === 'admin').length;
-  const suspendedCount = accounts.filter((a) => a.status === 'suspended').length;
-  const visitsToday = visits.filter((v) => v.day === todayKey).length;
-  const visitsMonth = visits.filter((v) => v.month === monthKey).length;
-
-  const handleCreateAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFeedback(null);
-    try {
-      const created = await registerLocalAccount({
-        displayName: newName,
-        email: newEmail,
-        password: newPass,
-        consentAccepted: true,
-        termsAccepted: true,
-        ageConfirmed: true,
-        role: newRole,
-        autoSignIn: false,
-      });
-      const updated = [created, ...accounts];
-      onRefreshAccounts(
-        updated,
-        `Admin tạo mới tài khoản ${created.email} (vai trò: ${created.role.toUpperCase()})`,
-        'admin_action'
-      );
-      setNewName('');
-      setNewEmail('');
-      setNewPass('');
-      setFeedback({
-        kind: 'ok',
-        text: `Đã tạo tài khoản ${created.displayName} (${created.email}) với vai trò ${created.role.toUpperCase()}.`,
-      });
-    } catch (err) {
-      setFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Không thể tạo tài khoản.',
-      });
-    }
-  };
-
-  const handleRoleToggle = (acc: UserAccount) => {
-    const nextRole: UserRole = acc.role === 'admin' ? 'learner' : 'admin';
-    const updated = updateAccountRole(acc.uid, nextRole);
-    onRefreshAccounts(
-      updated,
-      `Đổi vai trò tài khoản ${acc.email} → ${nextRole.toUpperCase()}`,
-      'role_changed'
-    );
-    setFeedback({
-      kind: 'ok',
-      text: `Đã chuyển vai trò của ${acc.displayName} thành ${nextRole === 'admin' ? 'Quản trị viên' : 'Học viên'}.`,
-    });
-  };
-
-  const handleDeleteUser = (acc: UserAccount) => {
-    try {
-      const updated = deleteAccountAndData(acc.uid);
-      setPendingDeleteUid(null);
-      onRefreshAccounts(
-        updated,
-        `Admin xóa vĩnh viễn tài khoản & dữ liệu của ${acc.email}`,
-        'account_deleted'
-      );
-      setFeedback({
-        kind: 'ok',
-        text: `Đã xóa vĩnh viễn tài khoản ${acc.email} cùng toàn bộ dữ liệu học tập cục bộ.`,
-      });
-    } catch (err) {
-      setFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Không thể xóa tài khoản.',
-      });
-    }
-  };
-
-  const handleExportUserJson = (acc: UserAccount) => {
-    const payload = {
-      exportedBy: activeAccount?.email,
-      exportedAt: new Date().toISOString(),
-      account: { ...acc, passwordHash: '[REDACTED]' },
-      studyData: loadStoreForUid(acc.uid),
-      activities: activities.filter((a) => a.uid === acc.uid),
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `butmachsk-user-${acc.uid}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onRefreshAccounts(accounts, `Admin xuất hồ sơ dữ liệu JSON của ${acc.email}`, 'data_exported');
-  };
-
-  const handleExportSystemReport = () => {
-    const payload = {
-      domain: 'https://butmachsk.vercel.app',
-      exportedAt: new Date().toISOString(),
-      exportedBy: activeAccount?.email,
-      summary: {
-        totalAccounts: accounts.length,
-        totalAdmins,
-        totalLearners,
-        suspendedCount,
-        visitsToday,
-        visitsMonth,
-        totalWords: HSK2_TOTAL_WORDS,
-        mockExamsHsk3: MOCK_EXAMS_HSK3.length,
-        mockExamsHsk2: MOCK_EXAMS_HSK2.length,
-      },
-      accounts: accounts.map((a) => ({ ...a, passwordHash: '[REDACTED]' })),
-      recentActivities: activities.slice(0, 100),
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `butmachsk-admin-report-${todayKey}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onRefreshAccounts(accounts, 'Admin xuất báo cáo tổng hợp hệ thống JSON', 'data_exported');
-  };
-
-  const handleChangeAdminPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeAccount) return;
-    setFeedback(null);
-    try {
-      const updated = await changeAccountPassword(activeAccount.uid, adminPassNew);
-      onRefreshAccounts(updated, `Admin đổi mật khẩu đăng nhập cho ${activeAccount.email}`, 'admin_action');
-      setAdminPassNew('');
-      setFeedback({ kind: 'ok', text: 'Đã cập nhật mật khẩu Quản trị viên thành công (đã băm SHA-256).' });
-    } catch (err) {
-      setFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Không thể đổi mật khẩu.',
-      });
-    }
-  };
-
   return (
     <div className="stack-lg">
+      {activeAccount?.mustChangePassword && (
+        <div className="notice notice-warn row-between" role="alert">
+          <div>
+            <strong>Khuyến nghị bảo mật:</strong> Tài khoản quản trị đang sử dụng mật khẩu khởi tạo. Hãy đổi mật khẩu mới trong mục <em>Cài đặt hệ thống</em>.
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={() => setSection('settings')}
+          >
+            Đổi mật khẩu ngay
+          </button>
+        </div>
+      )}
+
       <div className="page-head">
         <div>
-          <div className="row" style={{ marginBottom: 4 }}>
-            <span className="tag tag-seal">QUẢN TRỊ HỆ THỐNG</span>
-            <span className="tag">butmachsk.vercel.app</span>
-          </div>
-          <h1>Bảng Quản trị Website &amp; Dữ liệu Người dùng</h1>
-          <p className="page-meta">
-            Đang đăng nhập quyền Admin: <strong>{activeAccount?.displayName}</strong> ({activeAccount?.email}).
-          </p>
+          <span className="eyebrow">Bảng điều khiển Quản trị viên · /admin</span>
+          <h1>Quản trị hệ thống Bút Mặc HSK</h1>
         </div>
-        <div className="row">
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleExportSystemReport}>
-            Xuất báo cáo quản trị (JSON)
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => onNavigate('analytics')}>
-            Xem thống kê truy cập chi tiết
-          </button>
+        <div className="row-wrap">
+          {(
+            [
+              { id: 'overview', label: '1. Tổng quan số liệu' },
+              { id: 'learners', label: '2. Quản lý học viên' },
+              { id: 'cms', label: '3. Quản lý nội dung (CMS)' },
+              { id: 'settings', label: '4. Cài đặt hệ thống' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`btn btn-sm ${section === t.id ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setSection(t.id);
+                setFeedback(null);
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
       {feedback && (
-        <div className={`notice ${feedback.kind === 'ok' ? 'notice-ok' : 'notice-err'}`} role="status">
+        <div className={`notice ${feedback.kind === 'ok' ? 'notice-ok' : 'notice-err'}`}>
           {feedback.text}
         </div>
       )}
 
-      {/* System KPI Overview */}
-      <section className="band stack-md" aria-label="Tổng quan vận hành hệ thống">
-        <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Tổng quan hệ thống &amp; Học liệu</h2>
-        <dl className="spec-grid">
-          <div>
-            <dt>Tổng tài khoản</dt>
-            <dd>
-              {accounts.length} ({totalAdmins} Admin · {totalLearners} Học viên)
-            </dd>
-          </div>
-          <div>
-            <dt>Tài khoản đang khóa</dt>
-            <dd>{suspendedCount}</dd>
-          </div>
-          <div>
-            <dt>Lượt truy cập hôm nay / tháng</dt>
-            <dd>
-              {visitsToday} / {visitsMonth} lượt
-            </dd>
-          </div>
-          <div>
-            <dt>Kho dữ liệu học tập</dt>
-            <dd>
-              {HSK2_TOTAL_WORDS.toLocaleString('vi-VN')} từ · {MOCK_EXAMS_HSK3.length + MOCK_EXAMS_HSK2.length} đề thi thử
-            </dd>
-          </div>
-        </dl>
+      {section === 'overview' && (
+        <div className="stack-lg">
+          <dl className="spec-grid">
+            <div>
+              <dt>Tổng số học viên</dt>
+              <dd>{metrics.totalLearners}</dd>
+            </div>
+            <div>
+              <dt>Hoạt động hôm nay</dt>
+              <dd>{metrics.activeToday}</dd>
+            </div>
+            <div>
+              <dt>Tỷ lệ duy trì chuỗi (Streak)</dt>
+              <dd>{metrics.retentionPct}%</dd>
+            </div>
+            <div>
+              <dt>Tổng lượt thi thử đã ghi nhận</dt>
+              <dd>{metrics.totalMocks}</dd>
+            </div>
+          </dl>
 
-        <BarChartSvg
-          title="Lưu lượng truy cập 14 ngày gần nhất (butmachsk.vercel.app)"
-          unit="lượt"
-          accent="jade"
-          data={dailyBuckets.map((b) => ({
-            key: b.key,
-            label: b.label,
-            value: b.visits,
-            sublabel: `${b.uniqueUsers} phiên`,
-          }))}
-        />
-      </section>
-
-      {/* User Data Management Table */}
-      <section className="band stack-md" aria-labelledby="admin-users-heading">
-        <div className="row-between">
-          <h2 id="admin-users-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
-            Quản lý tài khoản &amp; Dữ liệu học viên ({enrichedAccounts.length}/{accounts.length})
-          </h2>
-          <div className="row">
-            <input
-              type="search"
-              className="input"
-              style={{ minWidth: 220 }}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm tên, email hoặc UID..."
-              aria-label="Tìm kiếm tài khoản người dùng"
+          <div className="band">
+            <BarChartSvg
+              title="Lượt truy cập & hoạt động 7 ngày gần nhất"
+              unit="lượt"
+              data={dailyBuckets.slice(-7).map((b) => ({
+                key: b.label,
+                label: b.label,
+                value: b.visits,
+              }))}
             />
-            <select
-              className="select"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value as 'all' | UserRole)}
-              aria-label="Lọc theo vai trò"
-            >
-              <option value="all">Tất cả vai trò</option>
-              <option value="admin">Quản trị viên (Admin)</option>
-              <option value="learner">Học viên (Learner)</option>
-            </select>
           </div>
         </div>
+      )}
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Tài khoản</th>
-                <th>Vai trò</th>
-                <th>Tiến độ học &amp; Thi thử</th>
-                <th>Đồng ý pháp lý</th>
-                <th>Trạng thái</th>
-                <th>Hành động quản trị</th>
-              </tr>
-            </thead>
-            <tbody>
-              {enrichedAccounts.map(({ acc, score }) => {
-                const isRoot = acc.uid === DEFAULT_ADMIN_UID;
-                return (
-                  <tr key={acc.uid}>
-                    <td>
-                      <strong>{acc.displayName}</strong>{' '}
-                      {isRoot && <span className="tag tag-seal">Root</span>}
-                      <div className="page-meta" style={{ margin: 0 }}>
-                        {acc.email} · {acc.provider.toUpperCase()}
-                      </div>
-                      <div className="page-meta" style={{ margin: 0, fontSize: '0.78rem' }}>
-                        Đăng nhập: {acc.loginCount} lượt · Gần nhất:{' '}
-                        {new Date(acc.lastLoginAt).toLocaleString('vi-VN')}
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`tag ${acc.role === 'admin' ? 'tag-seal' : 'tag-slate'}`}>
-                        {acc.role === 'admin' ? 'ADMIN' : 'Học viên'}
-                      </span>
-                    </td>
-                    <td>
-                      <div>
-                        <strong>{score.totalPoints} điểm</strong> · {score.vocabMastered} từ thuộc
-                      </div>
-                      <div className="page-meta" style={{ margin: 0 }}>
-                        Viết {score.writingsSaved} bài · Thi {score.mockCount} lượt (TB {score.avgMockScore}%)
-                      </div>
-                    </td>
-                    <td>
-                      <span className="tag tag-jade">{acc.privacyConsentVersion}</span>
-                      <div className="page-meta" style={{ margin: '2px 0 0', fontSize: '0.78rem' }}>
-                        {new Date(acc.privacyConsentAt).toLocaleDateString('vi-VN')} ·{' '}
-                        {acc.marketingOptIn ? 'Nhận tin' : 'Chỉ thiết yếu'}
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`tag ${acc.status === 'active' ? 'tag-jade' : 'tag-seal'}`}>
-                        {acc.status === 'active' ? 'Hoạt động' : 'Tạm khóa'}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="row" style={{ gap: 6 }}>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => handleExportUserJson(acc)}
+      {section === 'learners' && (
+        <div className="stack-lg">
+          <section className="band stack-md">
+            <div className="row-between">
+              <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Danh sách học viên &amp; Tài khoản</h2>
+              <div className="row" style={{ gap: 8 }}>
+                <input
+                  type="search"
+                  className="input"
+                  placeholder="Tìm tên hoặc email..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <select
+                  className="select"
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value as 'all' | UserRole)}
+                >
+                  <option value="all">Tất cả vai trò</option>
+                  <option value="learner">Học viên</option>
+                  <option value="admin">Quản trị</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table className="vocab-table">
+                <thead>
+                  <tr>
+                    <th>Học viên</th>
+                    <th>Vai trò</th>
+                    <th>Chuỗi / Điểm</th>
+                    <th>Thi thử</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {enrichedAccounts.map((acc) => (
+                    <tr key={acc.uid}>
+                      <td>
+                        <strong>{acc.displayName}</strong>
+                        <div className="muted small">{acc.email}</div>
+                      </td>
+                      <td>
+                        <select
+                          className="select"
+                          disabled={acc.uid === ADMIN_ACCOUNT_UID}
+                          value={acc.role}
+                          onChange={(e) => {
+                            const updated = updateAccountRole(acc.uid, e.target.value as UserRole);
+                            onRefreshAccounts(updated, `Đổi vai trò ${acc.email}`);
+                          }}
                         >
-                          Xuất JSON
-                        </button>
-                        {!isRoot && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => onToggleAccountStatus(acc.uid)}
-                            >
-                              {acc.status === 'active' ? 'Khóa' : 'Mở khóa'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => handleRoleToggle(acc)}
-                            >
-                              {acc.role === 'admin' ? 'Hạ Học viên' : 'Cấp Admin'}
-                            </button>
-                            {pendingDeleteUid === acc.uid ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-primary"
-                                  onClick={() => handleDeleteUser(acc)}
-                                >
-                                  Xác nhận xóa
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-sm"
-                                  onClick={() => setPendingDeleteUid(null)}
-                                >
-                                  Hủy
-                                </button>
-                              </>
-                            ) : (
+                          <option value="learner">Học viên</option>
+                          <option value="admin">Quản trị</option>
+                        </select>
+                      </td>
+                      <td>
+                        🔥 {acc.streak} ngày · {acc.score} đ
+                      </td>
+                      <td>{acc.totalMocks} lượt</td>
+                      <td>
+                        <span className={`tag ${acc.status === 'active' ? 'tag-jade' : 'tag-warn'}`}>
+                          {acc.status === 'active' ? 'Hoạt động' : 'Đã khóa'}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="row" style={{ gap: 6 }}>
+                          {acc.uid !== ADMIN_ACCOUNT_UID && (
+                            <>
                               <button
                                 type="button"
                                 className="btn btn-sm"
-                                onClick={() => setPendingDeleteUid(acc.uid)}
+                                onClick={() => onToggleAccountStatus(acc.uid)}
+                              >
+                                {acc.status === 'active' ? 'Khóa' : 'Mở khóa'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                style={{ color: 'var(--accent)' }}
+                                onClick={() => {
+                                  const next = deleteAccountAndData(acc.uid);
+                                  onRefreshAccounts(next, `Xóa tài khoản ${acc.email}`);
+                                }}
                               >
                                 Xóa
                               </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-      {/* Admin Tools: Create Account & Change Admin Password */}
-      <div className="split-equal">
-        <section className="band stack-md">
-          <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Tạo tài khoản mới (Học viên / Cộng tác viên Admin)</h2>
-          <form className="stack-sm" onSubmit={handleCreateAccount}>
-            <div className="field">
-              <label htmlFor="admin-new-name">Tên hiển thị</label>
-              <input
-                id="admin-new-name"
-                type="text"
-                className="input"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Ví dụ: Nguyễn Lan Anh"
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="admin-new-email">Email</label>
-              <input
-                id="admin-new-email"
-                type="email"
-                className="input"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="hocvien@butmachsk.io"
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="admin-new-pass">Mật khẩu khởi tạo (≥8 ký tự gồm chữ &amp; số)</label>
-              <input
-                id="admin-new-pass"
-                type="text"
-                className="input"
-                value={newPass}
-                onChange={(e) => setNewPass(e.target.value)}
-                placeholder="Ví dụ: ButMac2026!"
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="admin-new-role">Vai trò</label>
-              <select
-                id="admin-new-role"
-                className="select"
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value as UserRole)}
+          <div className="split-2">
+            <section className="band stack-md">
+              <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Cấp tài khoản học viên mới</h3>
+              <form
+                className="stack-sm"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    const created = await registerLocalAccount({
+                      displayName: newName,
+                      email: newEmail,
+                      password: newPass,
+                      confirmPassword: newPass,
+                      consentAccepted: true,
+                      termsAccepted: true,
+                      ageConfirmed: true,
+                      role: newRole,
+                      autoSignIn: false,
+                    });
+                    onRefreshAccounts([created, ...accounts], `Tạo tài khoản ${created.email}`);
+                    setNewName('');
+                    setNewEmail('');
+                    setNewPass('');
+                    setFeedback({ kind: 'ok', text: `Đã tạo tài khoản ${created.email}.` });
+                  } catch (err) {
+                    setFeedback({
+                      kind: 'err',
+                      text: err instanceof Error ? err.message : 'Không thể tạo tài khoản.',
+                    });
+                  }
+                }}
               >
-                <option value="learner">Học viên (Learner)</option>
-                <option value="admin">Quản trị viên (Admin)</option>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="Họ tên"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  required
+                />
+                <input
+                  type="email"
+                  className="input"
+                  placeholder="Email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  required
+                />
+                <input
+                  type="password"
+                  className="input"
+                  placeholder="Mật khẩu mạnh (>=8 ký tự, Hoa, thường, số)"
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  required
+                />
+                <select
+                  className="select"
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as UserRole)}
+                >
+                  <option value="learner">Học viên</option>
+                  <option value="admin">Quản trị viên</option>
+                </select>
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Tạo tài khoản
+                </button>
+              </form>
+            </section>
+
+            <section className="band stack-md">
+              <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Nhật ký đăng nhập &amp; Hoạt động gần đây</h3>
+              <ul className="check-list" style={{ maxHeight: 260, overflowY: 'auto' }}>
+                {activities.slice(0, 20).map((act) => (
+                  <li key={act.id} className="check-row">
+                    <div>
+                      <strong>{act.displayName}</strong> — {act.detail}
+                      <div className="muted small">
+                        {new Date(act.timestamp).toLocaleString('vi-VN')}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {section === 'cms' && (
+        <div className="stack-lg">
+          <div className="band stack-md">
+            <div className="row-between">
+              <div className="row-wrap">
+                {(
+                  [
+                    { id: 'vocab', label: 'Từ vựng' },
+                    { id: 'grammar', label: 'Ngữ pháp' },
+                    { id: 'reading', label: 'Bài đọc' },
+                    { id: 'speaking', label: 'Luyện nói / Audio' },
+                    { id: 'mock', label: 'Câu hỏi thi thử' },
+                  ] as const
+                ).map((k) => (
+                  <button
+                    key={k.id}
+                    type="button"
+                    className={`chip ${cmsKind === k.id ? 'is-active' : ''}`}
+                    onClick={() => setCmsKind(k.id)}
+                  >
+                    {k.label}
+                  </button>
+                ))}
+              </div>
+              <select
+                className="select"
+                value={cmsLevel}
+                onChange={(e) => setCmsLevel(Number(e.target.value) as HskLevel)}
+              >
+                {([1, 2, 3, 4, 5, 6] as HskLevel[]).map((lv) => (
+                  <option key={lv} value={lv}>
+                    HSK {lv}
+                  </option>
+                ))}
               </select>
             </div>
-            <div>
-              <button type="submit" className="btn btn-primary btn-sm">
-                Tạo tài khoản
-              </button>
-            </div>
-          </form>
-        </section>
 
-        <section className="band stack-md">
-          <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Bảo mật tài khoản Quản trị viên</h2>
-          <p className="page-meta" style={{ margin: 0 }}>
-            Khuyến nghị đổi mật khẩu mặc định ngay sau lần đăng nhập đầu tiên. Mật khẩu được băm bằng SHA-256 kèm mã muối riêng.
-          </p>
-          <form className="stack-sm" onSubmit={handleChangeAdminPassword}>
+            {cmsKind === 'vocab' && (
+              <div className="stack-md">
+                <form
+                  className="grid-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    upsertCmsVocab({
+                      id: `cms-v-${Date.now().toString(36)}`,
+                      level: cmsLevel,
+                      lesson: 1,
+                      hanzi: vHanzi,
+                      pinyin: vPinyin,
+                      pos: 'Từ bổ sung',
+                      radical: '',
+                      hanViet: vHanViet || '',
+                      meaningVi: vMeaning,
+                      meaningEn: vMeaning,
+                      exampleZh: `${vHanzi}很有用。`,
+                      examplePy: `${vPinyin} hěn yǒuyòng.`,
+                      exampleVi: `${vMeaning} rất hữu ích.`,
+                    });
+                    setVHanzi('');
+                    setVPinyin('');
+                    setVMeaning('');
+                    setVHanViet('');
+                    setCmsTick((t) => t + 1);
+                    setFeedback({ kind: 'ok', text: `Đã thêm từ vựng vào HSK ${cmsLevel}.` });
+                  }}
+                >
+                  <input className="input" placeholder="Chữ Hán (VD: 坚持)" value={vHanzi} onChange={(e) => setVHanzi(e.target.value)} required />
+                  <input className="input" placeholder="Pinyin (VD: jiānchí)" value={vPinyin} onChange={(e) => setVPinyin(e.target.value)} required />
+                  <input className="input" placeholder="Nghĩa tiếng Việt" value={vMeaning} onChange={(e) => setVMeaning(e.target.value)} required />
+                  <input className="input" placeholder="Âm Hán Việt (tùy chọn)" value={vHanViet} onChange={(e) => setVHanViet(e.target.value)} />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    + Thêm từ vựng HSK {cmsLevel}
+                  </button>
+                </form>
+                <div className="stack-xs">
+                  <strong>Từ vựng CMS đã thêm ({cmsOverrides.vocab.filter((v) => v.level === cmsLevel).length}):</strong>
+                  {cmsOverrides.vocab
+                    .filter((v) => v.level === cmsLevel)
+                    .map((v) => (
+                      <div key={v.id} className="check-row">
+                        <span>
+                          <strong>{v.hanzi}</strong> ({v.pinyin}) — {v.meaningVi}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            deleteCmsItem(v.id);
+                            setCmsTick((t) => t + 1);
+                          }}
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {cmsKind === 'grammar' && (
+              <div className="stack-md">
+                <form
+                  className="stack-sm"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    upsertCmsGrammar({
+                      id: `cms-g-${Date.now().toString(36)}`,
+                      level: cmsLevel,
+                      title: gTitle,
+                      pattern: gPattern,
+                      explanation: gExplain,
+                      examples: [
+                        {
+                          zh: `我们学习「${gPattern}」。`,
+                          py: 'Wǒmen xuéxí ...',
+                          vi: `Ví dụ minh họa cho ${gTitle}.`,
+                        },
+                      ],
+                      commonMistake: {
+                        wrong: 'Dùng sai trật tự câu',
+                        right: gPattern,
+                        note: 'Chú ý trật tự thành phần câu khi sử dụng mẫu này.',
+                      },
+                      quiz: {
+                        prompt: `Cấu trúc đúng của mẫu ${gTitle} là gì?`,
+                        options: [gPattern, 'Không xác định', 'Ngược lại'],
+                        answerIndex: 0,
+                        explanation: `Mẫu chuẩn là ${gPattern}.`,
+                      },
+                    });
+                    setGTitle('');
+                    setGPattern('');
+                    setGExplain('');
+                    setCmsTick((t) => t + 1);
+                    setFeedback({ kind: 'ok', text: `Đã lưu mẫu ngữ pháp HSK ${cmsLevel}.` });
+                  }}
+                >
+                  <input className="input" placeholder="Tiêu đề ngữ pháp" value={gTitle} onChange={(e) => setGTitle(e.target.value)} required />
+                  <input className="input" placeholder="Công thức (VD: A + 比 + B + Adj)" value={gPattern} onChange={(e) => setGPattern(e.target.value)} required />
+                  <textarea className="input" placeholder="Giải thích ngắn gọn" value={gExplain} onChange={(e) => setGExplain(e.target.value)} required />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    + Lưu ngữ pháp HSK {cmsLevel}
+                  </button>
+                </form>
+                <div className="stack-xs">
+                  {getMergedGrammar(cmsLevel).map((g) => (
+                    <div key={g.id} className="check-row">
+                      <span>
+                        <strong>{g.title}</strong> ({g.pattern})
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          deleteCmsItem(g.id);
+                          setCmsTick((t) => t + 1);
+                        }}
+                      >
+                        Xóa / Ẩn
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {cmsKind === 'reading' && (
+              <div className="stack-md">
+                <form
+                  className="stack-sm"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    upsertCmsReading({
+                      id: `cms-r-${Date.now().toString(36)}`,
+                      level: cmsLevel,
+                      titleZh: rTitleZh,
+                      titlePy: rTitleZh,
+                      titleVi: rTitleVi,
+                      topic: 'Bổ sung CMS',
+                      sentences: [{ zh: rSentenceZh, py: rSentenceZh, vi: rSentenceVi }],
+                      keyWords: [],
+                      questions: [
+                        {
+                          id: `cms-rq-${Date.now().toString(36)}`,
+                          promptZh: rTitleZh,
+                          promptVi: `Nội dung chính của bài "${rTitleVi}" là gì?`,
+                          options: [rSentenceVi, 'Không liên quan', 'Chưa rõ'],
+                          answerIndex: 0,
+                          explanation: `Theo bài đọc: ${rSentenceVi}.`,
+                        },
+                      ],
+                    });
+                    setRTitleZh('');
+                    setRTitleVi('');
+                    setRSentenceZh('');
+                    setRSentenceVi('');
+                    setCmsTick((t) => t + 1);
+                    setFeedback({ kind: 'ok', text: `Đã thêm bài đọc HSK ${cmsLevel}.` });
+                  }}
+                >
+                  <input className="input" placeholder="Tiêu đề tiếng Trung" value={rTitleZh} onChange={(e) => setRTitleZh(e.target.value)} required />
+                  <input className="input" placeholder="Tiêu đề tiếng Việt" value={rTitleVi} onChange={(e) => setRTitleVi(e.target.value)} required />
+                  <textarea className="input" placeholder="Nội dung tiếng Trung" value={rSentenceZh} onChange={(e) => setRSentenceZh(e.target.value)} required />
+                  <textarea className="input" placeholder="Bản dịch tiếng Việt" value={rSentenceVi} onChange={(e) => setRSentenceVi(e.target.value)} required />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    + Lưu bài đọc HSK {cmsLevel}
+                  </button>
+                </form>
+                <div className="stack-xs">
+                  {getMergedReading(cmsLevel).map((r) => (
+                    <div key={r.id} className="check-row">
+                      <span>
+                        <strong>{r.titleZh}</strong> — {r.titleVi}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          deleteCmsItem(r.id);
+                          setCmsTick((t) => t + 1);
+                        }}
+                      >
+                        Xóa / Ẩn
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {cmsKind === 'speaking' && (
+              <div className="stack-md">
+                <form
+                  className="stack-sm"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    upsertCmsSpeaking({
+                      id: `cms-s-${Date.now().toString(36)}`,
+                      level: cmsLevel,
+                      kind: 'repeat',
+                      title: sTitle,
+                      instruction: 'Nghe mẫu và đọc lại rõ từng thanh điệu.',
+                      audioZh: sAudioZh,
+                      audioPy: sAudioZh,
+                      promptVi: sPromptVi,
+                      referenceZh: sRefZh || sAudioZh,
+                      referencePy: sRefZh || sAudioZh,
+                      prepSeconds: 10,
+                      speakSeconds: 20,
+                    });
+                    setSTitle('');
+                    setSPromptVi('');
+                    setSAudioZh('');
+                    setSRefZh('');
+                    setCmsTick((t) => t + 1);
+                    setFeedback({ kind: 'ok', text: `Đã thêm bài luyện nói/audio HSK ${cmsLevel}.` });
+                  }}
+                >
+                  <input className="input" placeholder="Tên bài luyện nói" value={sTitle} onChange={(e) => setSTitle(e.target.value)} required />
+                  <input className="input" placeholder="Câu audio tiếng Trung" value={sAudioZh} onChange={(e) => setSAudioZh(e.target.value)} required />
+                  <input className="input" placeholder="Gợi ý nghĩa tiếng Việt" value={sPromptVi} onChange={(e) => setSPromptVi(e.target.value)} required />
+                  <input className="input" placeholder="Câu đáp chuẩn (để trống nếu giống câu audio)" value={sRefZh} onChange={(e) => setSRefZh(e.target.value)} />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    + Lưu bài nói/audio HSK {cmsLevel}
+                  </button>
+                </form>
+                <div className="stack-xs">
+                  {getMergedSpeaking(cmsLevel).map((s) => (
+                    <div key={s.id} className="check-row">
+                      <span>
+                        <strong>{s.title}</strong> — {s.audioZh}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          deleteCmsItem(s.id);
+                          setCmsTick((t) => t + 1);
+                        }}
+                      >
+                        Xóa / Ẩn
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {cmsKind === 'mock' && (
+              <div className="stack-md">
+                <form
+                  className="stack-sm"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const targetExam = levelExams.find((ex) => ex.id === mExamId) ?? levelExams[0];
+                    if (!targetExam) return;
+                    upsertCmsMockQuestion(targetExam.id, {
+                      id: `cms-mq-${Date.now().toString(36)}`,
+                      section: mSection,
+                      promptZh: mPromptZh,
+                      options: [mOptA, mOptB, mOptC],
+                      answerIndex: mAnsIdx,
+                      explanation: `Đáp án đúng là lựa chọn ${String.fromCharCode(65 + mAnsIdx)}.`,
+                    });
+                    setMPromptZh('');
+                    setMOptA('');
+                    setMOptB('');
+                    setMOptC('');
+                    setCmsTick((t) => t + 1);
+                    setFeedback({ kind: 'ok', text: `Đã thêm câu hỏi vào đề ${targetExam.title}.` });
+                  }}
+                >
+                  <div className="grid-2">
+                    <select className="select" value={mExamId} onChange={(e) => setMExamId(e.target.value)}>
+                      {levelExams.map((ex) => (
+                        <option key={ex.id} value={ex.id}>
+                          {ex.title} ({ex.standard})
+                        </option>
+                      ))}
+                    </select>
+                    <select className="select" value={mSection} onChange={(e) => setMSection(e.target.value as 'listening' | 'reading')}>
+                      <option value="reading">Phần Đọc hiểu</option>
+                      <option value="listening">Phần Nghe hiểu</option>
+                    </select>
+                  </div>
+                  <input className="input" placeholder="Câu hỏi tiếng Trung" value={mPromptZh} onChange={(e) => setMPromptZh(e.target.value)} required />
+                  <div className="grid-3">
+                    <input className="input" placeholder="Đáp án A" value={mOptA} onChange={(e) => setMOptA(e.target.value)} required />
+                    <input className="input" placeholder="Đáp án B" value={mOptB} onChange={(e) => setMOptB(e.target.value)} required />
+                    <input className="input" placeholder="Đáp án C" value={mOptC} onChange={(e) => setMOptC(e.target.value)} required />
+                  </div>
+                  <select className="select" value={mAnsIdx} onChange={(e) => setMAnsIdx(Number(e.target.value))}>
+                    <option value={0}>Đáp án đúng: A</option>
+                    <option value={1}>Đáp án đúng: B</option>
+                    <option value={2}>Đáp án đúng: C</option>
+                  </select>
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    + Thêm câu hỏi thi thử
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {section === 'settings' && (
+        <div className="split-2">
+          <section className="band stack-md">
+            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Thời gian hết hạn phiên (Auto-Logout)</h2>
             <div className="field">
-              <label htmlFor="admin-pass-change">Mật khẩu Admin mới (≥8 ký tự gồm chữ &amp; số)</label>
+              <label htmlFor="ttl-learner">Thời gian không thao tác — Học viên (phút)</label>
               <input
-                id="admin-pass-change"
-                type="password"
+                id="ttl-learner"
+                type="number"
+                min={5}
+                max={180}
                 className="input"
-                value={adminPassNew}
-                onChange={(e) => setAdminPassNew(e.target.value)}
-                placeholder="Nhập mật khẩu mới mạnh hơn..."
-                required
+                value={sysSettings.learnerIdleMinutes}
+                onChange={(e) =>
+                  setSysSettings((s) => ({ ...s, learnerIdleMinutes: Number(e.target.value) }))
+                }
               />
             </div>
-            <div>
-              <button type="submit" className="btn btn-jade btn-sm">
-                Cập nhật mật khẩu Admin
-              </button>
+            <div className="field">
+              <label htmlFor="ttl-admin">Thời gian không thao tác — Quản trị viên (phút)</label>
+              <input
+                id="ttl-admin"
+                type="number"
+                min={5}
+                max={60}
+                className="input"
+                value={sysSettings.adminIdleMinutes}
+                onChange={(e) =>
+                  setSysSettings((s) => ({ ...s, adminIdleMinutes: Number(e.target.value) }))
+                }
+              />
             </div>
-          </form>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={sysSettings.requireAdminPasswordChange}
+                onChange={(e) =>
+                  setSysSettings((s) => ({
+                    ...s,
+                    requireAdminPasswordChange: e.target.checked,
+                  }))
+                }
+              />
+              <span>Nhắc đổi mật khẩu quản trị khi đăng nhập lần đầu</span>
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                const saved = saveSystemSettings(sysSettings);
+                setSysSettings(saved);
+                setFeedback({
+                  kind: 'ok',
+                  text: `Đã lưu cấu hình phiên: Học viên ${saved.learnerIdleMinutes} phút · Quản trị ${saved.adminIdleMinutes} phút.`,
+                });
+              }}
+            >
+              Lưu cấu hình phiên
+            </button>
+          </section>
 
-          <div className="notice" style={{ marginTop: 'auto' }}>
-            <strong>Tuân thủ pháp lý:</strong> Mọi thao tác quản trị (cấp quyền, khóa, xuất dữ liệu, xóa tài khoản) đều được lưu vết trong Nhật ký Kiểm toán bên dưới.
-          </div>
-        </section>
-      </div>
-
-      {/* Audit Log */}
-      <section className="band stack-md" aria-labelledby="admin-audit-heading">
-        <h2 id="admin-audit-heading" style={{ margin: 0, fontSize: '1.08rem' }}>
-          Nhật ký kiểm toán hệ thống ({activities.length} sự kiện gần nhất)
-        </h2>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Thời gian</th>
-                <th>Tài khoản</th>
-                <th>Loại sự kiện</th>
-                <th>Chi tiết</th>
-              </tr>
-            </thead>
-            <tbody>
-              {activities.slice(0, 25).map((ev) => (
-                <tr key={ev.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    {new Date(ev.timestamp).toLocaleString('vi-VN')}
-                  </td>
-                  <td>{ev.displayName}</td>
-                  <td>
-                    <span className="tag">{ev.action}</span>
-                  </td>
-                  <td>{ev.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <section className="band stack-md">
+            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Đổi mật khẩu Quản trị viên</h2>
+            <p className="muted small" style={{ margin: 0 }}>
+              Mật khẩu mới sẽ được băm an toàn qua máy chủ và tạo mã hash để cập nhật biến môi trường `ADMIN_PASSWORD_HASH`.
+            </p>
+            <form
+              className="stack-sm"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  const res = await changeAdminPasswordViaApi(newAdminPass);
+                  setGeneratedHashHint(res.newPasswordHash);
+                  setNewAdminPass('');
+                  setFeedback({ kind: 'ok', text: res.message });
+                } catch (err) {
+                  setFeedback({
+                    kind: 'err',
+                    text: err instanceof Error ? err.message : 'Không thể đổi mật khẩu quản trị.',
+                  });
+                }
+              }}
+            >
+              <input
+                type="password"
+                className="input"
+                placeholder="Mật khẩu quản trị mới (>= 10 ký tự)"
+                value={newAdminPass}
+                onChange={(e) => setNewAdminPass(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn btn-primary btn-sm">
+                Cập nhật mật khẩu Quản trị
+              </button>
+            </form>
+            {generatedHashHint && (
+              <div className="callout-soft small">
+                <strong>ADMIN_PASSWORD_HASH mới:</strong>
+                <div style={{ wordBreak: 'break-all', marginTop: 4 }}>{generatedHashHint}</div>
+              </div>
+            )}
+          </section>
         </div>
-      </section>
+      )}
     </div>
   );
 }

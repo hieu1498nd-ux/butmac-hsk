@@ -242,6 +242,128 @@ export function scoreChineseSimilarity(spoken: string, reference: string): {
   };
 }
 
+/** Sanitize user-entered text to prevent HTML/script injection (XSS). */
+export function sanitizeText(raw: string): string {
+  return raw
+    .replace(/[<>]/g, '')
+    .replace(/javascript:/gi, '')
+    .replace(/on\w+=/gi, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim();
+}
+
+export interface PronunciationToken {
+  char: string;
+  pinyin: string;
+  tone: 0 | 1 | 2 | 3 | 4;
+  status: 'match' | 'missing' | 'mismatch';
+}
+
+export interface PronunciationAnalysis {
+  percent: number;
+  matchedChars: number;
+  totalChars: number;
+  tokens: PronunciationToken[];
+  feedbackTips: string[];
+}
+
+/**
+ * Compare spoken Chinese transcript against reference Hanzi & Pinyin,
+ * returning per-character match status and tone coaching tips.
+ */
+export function analyzeSpeakingPronunciation(
+  spoken: string,
+  referenceZh: string,
+  referencePy: string
+): PronunciationAnalysis {
+  const refChars = referenceZh.match(CJK_RE) ?? [];
+  const spokenChars = spoken.match(CJK_RE) ?? [];
+  const pySyllables = referencePy
+    .replace(/[.,!?;:，。！？；：“”"']/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (refChars.length === 0) {
+    return { percent: 0, matchedChars: 0, totalChars: 0, tokens: [], feedbackTips: [] };
+  }
+
+  // LCS alignment to find matched characters in order
+  const n = refChars.length;
+  const m = spokenChars.length;
+  const dp: number[][] = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0));
+  for (let i = 1; i <= n; i += 1) {
+    for (let j = 1; j <= m; j += 1) {
+      if (refChars[i - 1] === spokenChars[j - 1]) {
+        dp[i][j] = dp[i - 1][j - 1] + 1;
+      } else {
+        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+  }
+
+  const matchedIndices = new Set<number>();
+  let i = n;
+  let j = m;
+  while (i > 0 && j > 0) {
+    if (refChars[i - 1] === spokenChars[j - 1]) {
+      matchedIndices.add(i - 1);
+      i -= 1;
+      j -= 1;
+    } else if (dp[i - 1][j] >= dp[i][j - 1]) {
+      i -= 1;
+    } else {
+      j -= 1;
+    }
+  }
+
+  const tokens: PronunciationToken[] = refChars.map((ch, idx) => {
+    const py = pySyllables[idx] ?? '';
+    const tone = detectPinyinTone(py);
+    const isMatch = matchedIndices.has(idx);
+    const status: PronunciationToken['status'] = isMatch
+      ? 'match'
+      : spokenChars.length === 0
+      ? 'missing'
+      : 'mismatch';
+    return { char: ch, pinyin: py, tone, status };
+  });
+
+  const matchedCount = matchedIndices.size;
+  const percent = Math.round((matchedCount / refChars.length) * 100);
+
+  const missedTokens = tokens.filter((t) => t.status !== 'match');
+  const feedbackTips: string[] = [];
+  if (spokenChars.length > 0 && missedTokens.length > 0) {
+    const missedTone3 = missedTokens.filter((t) => t.tone === 3).map((t) => `${t.char}(${t.pinyin})`);
+    const missedTone2 = missedTokens.filter((t) => t.tone === 2).map((t) => `${t.char}(${t.pinyin})`);
+    if (missedTone3.length > 0) {
+      feedbackTips.push(`Chú ý hạ thấp giọng ở thanh 3: ${missedTone3.slice(0, 4).join(', ')}`);
+    }
+    if (missedTone2.length > 0) {
+      feedbackTips.push(`Chú ý đọc dứt khoát lên giọng ở thanh 2: ${missedTone2.slice(0, 4).join(', ')}`);
+    }
+    if (missedTone3.length === 0 && missedTone2.length === 0) {
+      feedbackTips.push(
+        `Các chữ cần đọc rõ hơn: ${missedTokens
+          .slice(0, 5)
+          .map((t) => `${t.char}(${t.pinyin})`)
+          .join(', ')}`
+      );
+    }
+  } else if (spokenChars.length > 0 && percent >= 90) {
+    feedbackTips.push('Phát âm chuẩn xác! Độ nhận diện từng chữ đạt mức xuất sắc.');
+  }
+
+  return {
+    percent,
+    matchedChars: matchedCount,
+    totalChars: refChars.length,
+    tokens,
+    feedbackTips,
+  };
+}
+
 /** Format today's local date as YYYY-MM-DD. */
 export function todayIso(): string {
   const d = new Date();

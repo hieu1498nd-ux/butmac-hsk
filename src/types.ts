@@ -2,6 +2,12 @@ export type HskLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type CurriculumStandard = 'HSK 3.0' | 'HSK 2.0';
 
+export type UiLanguage = 'vi' | 'en' | 'ko' | 'ja';
+
+export type VoiceGender = 'female' | 'male';
+
+export type SpeechSpeed = 0.75 | 1 | 1.25;
+
 export type StudyModuleId = 'vocab' | 'grammar' | 'reading' | 'writing' | 'speaking' | 'mock';
 
 export type AppTab =
@@ -12,6 +18,7 @@ export type AppTab =
   | 'writing'
   | 'speaking'
   | 'mock'
+  | 'profile'
   | 'progress'
   | 'ranking'
   | 'analytics'
@@ -23,11 +30,45 @@ export type MasteryState = 'new' | 'learning' | 'mastered';
 
 export type UserRole = 'admin' | 'learner';
 
+export interface OnboardingProfile {
+  completed: boolean;
+  currentLevel: HskLevel;
+  goalType: 'certificate' | 'communication' | 'work';
+  dailyMinutes: number;
+  standard: CurriculumStandard;
+  completedAt?: string;
+}
+
+export interface QuestAttempt {
+  questId: string;
+  date: string;
+  scorePercent: number;
+  passed: boolean;
+  attempts: number;
+  lastAttemptAt: string;
+}
+
+export interface StreakState {
+  current: number;
+  longest: number;
+  lastCompletedDate: string | null;
+  xp: number;
+  activityDates: Record<string, number>;
+  missedResetFlag?: boolean;
+  weekStartDate?: string;
+}
+
+export interface SystemSettings {
+  learnerIdleMinutes: number;
+  adminIdleMinutes: number;
+  requireAdminPasswordChange: boolean;
+}
+
 export interface ModuleGoal {
-  targetScore: number; // e.g., 160 / 200 or 240 / 300
-  totalScore: number; // 200 or 300
-  durationDays: number; // e.g., 30, 60, 90 days
-  dailyMinutes: number; // e.g., 30, 45, 60, 90 mins/day
+  targetScore: number;
+  totalScore: number;
+  durationDays: number;
+  dailyMinutes: number;
   confirmedAt: string;
 }
 
@@ -210,6 +251,9 @@ export interface UserAccount {
   role: UserRole;
   provider: AuthProviderKind;
   passwordHash?: string;
+  mustChangePassword?: boolean;
+  sessionExpiresAt?: string;
+  rememberMe?: boolean;
   privacyConsentVersion: string;
   privacyConsentAt: string;
   termsAcceptedVersion?: string;
@@ -225,9 +269,9 @@ export interface UserAccount {
 export interface VisitEvent {
   id: string;
   timestamp: string;
-  day: string; // YYYY-MM-DD
-  week: string; // YYYY-Www
-  month: string; // YYYY-MM
+  day: string;
+  week: string;
+  month: string;
   uid: string;
   displayName: string;
   tab: AppTab;
@@ -238,12 +282,14 @@ export type ActivityAction =
   | 'register'
   | 'login'
   | 'logout'
+  | 'session_timeout'
   | 'consent_accepted'
   | 'status_changed'
   | 'role_changed'
   | 'account_deleted'
   | 'data_exported'
   | 'goal_set'
+  | 'quest_completed'
   | 'admin_action'
   | 'grammar_done'
   | 'reading_done'
@@ -276,15 +322,34 @@ export interface LeaderboardEntry {
 }
 
 export interface StudyStore {
+  standard: CurriculumStandard;
   examDate: string;
+  examDates: Partial<Record<HskLevel, string>>;
   examLevel: HskLevel;
-  moduleGoals: Record<string, ModuleGoal>; // key: `${level}:${module}`
-  dailyChecks: Record<string, string[]>; // key: "YYYY-MM-DD:lv" -> task ids
+  onboarding: OnboardingProfile;
+  moduleGoals: Record<string, ModuleGoal>;
+  dailyChecks: Record<string, string[]>;
+  questResults: Record<string, QuestAttempt>;
+  streak: StreakState;
+  voiceGender: VoiceGender;
+  speechRate: SpeechSpeed;
   vocabMastery: Record<string, MasteryState>;
   grammarDone: Record<string, boolean>;
   readingDone: Record<string, boolean>;
   writingDrafts: Record<string, string>;
   savedWritings: SavedWriting[];
   mockAttempts: SavedMockAttempt[];
-  speakingDone: Record<string, number>; // promptId -> best accuracy %
+  speakingDone: Record<string, number>;
+}
+
+export interface CmsOverrides {
+  vocab: VocabItem[];
+  grammar: GrammarPoint[];
+  reading: ReadingPassage[];
+  speaking: SpeakingPrompt[];
+  mockQuestions: Array<{
+    examId: string;
+    question: MockQuestion;
+  }>;
+  deletedIds: string[];
 }

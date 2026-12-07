@@ -29,6 +29,8 @@ const ACTION_LABELS: Record<ActivityAction, string> = {
   account_deleted: 'Xóa tài khoản & dữ liệu',
   data_exported: 'Xuất dữ liệu JSON',
   goal_set: 'Thiết lập mục tiêu học',
+  quest_completed: 'Hoàn thành nhiệm vụ ngày',
+  session_timeout: 'Tự đăng xuất hết phiên',
   admin_action: 'Thao tác Quản trị Admin',
   grammar_done: 'Hoàn thành ngữ pháp',
   reading_done: 'Hoàn thành bài đọc',

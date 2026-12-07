@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CHENGYU_BANK, SYNONYM_PAIRS } from '../data/advancedLexicon';
 import {
   CURRICULUM_STANDARD_BY_LEVEL,
   HSK2_LESSON_COUNTS,
@@ -6,7 +7,8 @@ import {
   LEVEL_TEXTBOOK_NAMES,
   useLevelVocab,
 } from '../data/vocabLoader';
-import type { HskLevel, MasteryState, StudyStore, VocabItem } from '../types';
+import { getCustomVocabForLevel } from '../services/cms';
+import type { HskLevel, MasteryState, SpeechSpeed, StudyStore, VocabItem, VoiceGender } from '../types';
 import { foldText } from '../utils/chinese';
 import { TonePinyin } from '../components/TonePinyin';
 import { HanziPad } from '../components/HanziPad';
@@ -17,6 +19,8 @@ interface VocabViewProps {
   level: HskLevel;
   store: StudyStore;
   showPinyin: boolean;
+  voiceGender?: VoiceGender;
+  speechRate?: SpeechSpeed;
   onSetMastery: (vocabId: string, state: MasteryState) => void;
 }
 
@@ -28,8 +32,19 @@ const STATE_LABEL: Record<MasteryState, string> = {
 
 const PAGE_SIZE = 40;
 
-export function VocabView({ level, store, showPinyin, onSetMastery }: VocabViewProps) {
-  const { items: levelWords, loading, error, retry } = useLevelVocab(level);
+export function VocabView({
+  level,
+  store,
+  showPinyin,
+  voiceGender = 'female',
+  speechRate = 1,
+  onSetMastery,
+}: VocabViewProps) {
+  const { items: rawLevelWords, loading, error, retry } = useLevelVocab(level);
+  const levelWords = useMemo(
+    () => [...getCustomVocabForLevel(level), ...rawLevelWords],
+    [rawLevelWords, level]
+  );
   const [mode, setMode] = useState<'table' | 'flashcard'>('table');
   const [statusFilter, setStatusFilter] = useState<'all' | MasteryState>('all');
   const [lessonFilter, setLessonFilter] = useState<number>(0); // 0 = all lessons
@@ -518,6 +533,90 @@ export function VocabView({ level, store, showPinyin, onSetMastery }: VocabViewP
             </div>
           </div>
         )
+      )}
+
+      {level <= 4 ? (
+        <section className="callout-soft" aria-label="Gợi ý luyện HSK 1-4">
+          <strong>Mẹo học HSK {level}:</strong> Bật sẵn Pinyin màu thanh điệu để nhớ âm đọc,
+          và bấm nút <em>Viết chữ</em> ở mỗi từ để luyện thứ tự nét trên ô chữ Mễ (米字格).
+        </section>
+      ) : (
+        <section className="band stack-md" aria-labelledby="advanced-lexicon-heading">
+          <div className="row-between">
+            <div>
+              <h2 id="advanced-lexicon-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
+                Phân tích Từ gần nghĩa (近义词) & Thành ngữ (成语) — HSK {level}
+              </h2>
+              <p className="page-meta" style={{ margin: '4px 0 0' }}>
+                Chuyên đề nâng cao dành riêng cho HSK 5–6 giúp phân biệt sắc thái từ và ghi điểm bài đọc/viết.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid-2">
+            {SYNONYM_PAIRS.filter((p) => p.level === level).map((pair) => (
+              <div key={pair.id} className="card stack-xs">
+                <div className="row-between">
+                  <strong style={{ color: 'var(--accent)' }}>
+                    {pair.wordA} vs {pair.wordB}
+                  </strong>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      speakZh(`${pair.wordA}。${pair.exampleA}`, {
+                        rate: speechRate,
+                        gender: voiceGender,
+                      })
+                    }
+                  >
+                    <VolumeIcon size={13} /> Nghe
+                  </button>
+                </div>
+                <span className="muted small">
+                  {pair.pinyinA} / {pair.pinyinB}
+                </span>
+                <p className="small" style={{ margin: 0 }}>
+                  {pair.difference}
+                </p>
+                <div className="small">
+                  <div>• {pair.exampleA}</div>
+                  <div>• {pair.exampleB}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid-2">
+            {CHENGYU_BANK.filter((c) => c.level === level).map((c) => (
+              <div key={c.id} className="card stack-xs">
+                <div className="row-between">
+                  <strong>
+                    {c.idiom} <span className="muted small">({c.pinyin})</span>
+                  </strong>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      speakZh(`${c.idiom}。${c.exampleZh}`, {
+                        rate: speechRate,
+                        gender: voiceGender,
+                      })
+                    }
+                  >
+                    <VolumeIcon size={13} /> Nghe
+                  </button>
+                </div>
+                <p className="small" style={{ margin: 0 }}>
+                  <strong>Nghĩa:</strong> {c.meaning}
+                </p>
+                <p className="muted small" style={{ margin: 0 }}>
+                  Ví dụ: {c.exampleZh} — {c.exampleVi}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { READING_PASSAGES } from '../data/reading';
-import type { HskLevel, StudyStore } from '../types';
+import { getMergedReading } from '../services/cms';
+import type { HskLevel, SpeechSpeed, StudyStore, VoiceGender } from '../types';
 import { TonePinyin } from '../components/TonePinyin';
 import { VolumeIcon } from '../components/Icons';
 import { canSpeakZh, speakZh, stopSpeaking } from '../utils/speech';
@@ -9,15 +9,31 @@ interface ReadingViewProps {
   level: HskLevel;
   store: StudyStore;
   showPinyin: boolean;
+  voiceGender?: VoiceGender;
+  speechRate?: SpeechSpeed;
   onMarkReadingDone: (id: string) => void;
 }
 
-export function ReadingView({ level, store, showPinyin, onMarkReadingDone }: ReadingViewProps) {
-  const passages = READING_PASSAGES.filter((r) => r.level === level);
+export function ReadingView({
+  level,
+  store,
+  showPinyin,
+  voiceGender = 'female',
+  speechRate = 1,
+  onMarkReadingDone,
+}: ReadingViewProps) {
+  const passages = getMergedReading(level);
   const [selectedId, setSelectedId] = useState(passages[0]?.id ?? '');
   const [localPinyin, setLocalPinyin] = useState(showPinyin);
   const [showTranslation, setShowTranslation] = useState(false);
-  const [rate, setRate] = useState(0.95);
+  const [rate, setRate] = useState<number>(speechRate);
+  const [gender, setGender] = useState<VoiceGender>(voiceGender);
+  const [lookupChar, setLookupChar] = useState<{
+    char: string;
+    hanzi: string;
+    pinyin: string;
+    meaning: string;
+  } | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
@@ -46,7 +62,27 @@ export function ReadingView({ level, store, showPinyin, onMarkReadingDone }: Rea
     }
     if (!canSpeakZh()) return;
     setIsPlaying(true);
-    speakZh(fullZh, rate, () => setIsPlaying(false));
+    speakZh(fullZh, { rate, gender, onEnd: () => setIsPlaying(false) });
+  };
+
+  const handleLookupChar = (ch: string) => {
+    if (!/[\u4e00-\u9fff]/.test(ch)) return;
+    const matchedKw = passage.keyWords.find((kw) => kw.hanzi.includes(ch));
+    if (matchedKw) {
+      setLookupChar({
+        char: ch,
+        hanzi: matchedKw.hanzi,
+        pinyin: matchedKw.pinyin,
+        meaning: matchedKw.meaning,
+      });
+    } else {
+      setLookupChar({
+        char: ch,
+        hanzi: ch,
+        pinyin: 'Bấm nghe để luyện phát âm',
+        meaning: 'Từ xuất hiện trong đoạn đọc — bấm nút Nghe để kiểm tra âm đọc.',
+      });
+    }
   };
 
   return (
@@ -133,21 +169,77 @@ export function ReadingView({ level, store, showPinyin, onMarkReadingDone }: Rea
               onChange={(e) => setRate(Number(e.target.value))}
             >
               <option value={0.75}>0.75x chậm</option>
-              <option value={0.95}>1.0x chuẩn</option>
-              <option value={1.15}>1.15x nhanh</option>
+              <option value={1}>1.0x chuẩn</option>
+              <option value={1.25}>1.25x nhanh</option>
+            </select>
+            <select
+              aria-label="Giọng đọc"
+              className="select"
+              value={gender}
+              onChange={(e) => setGender(e.target.value as VoiceGender)}
+            >
+              <option value="female">Giọng Nữ</option>
+              <option value="male">Giọng Nam</option>
             </select>
           </div>
+
+          {lookupChar && (
+            <div className="lookup-popover" role="status">
+              <div className="row-between">
+                <div>
+                  <span className="zh" style={{ fontSize: '1.3rem', fontWeight: 700 }}>
+                    {lookupChar.hanzi}
+                  </span>{' '}
+                  <span className="muted small">({lookupChar.pinyin})</span>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => speakZh(lookupChar.hanzi, { rate, gender })}
+                  >
+                    <VolumeIcon size={13} /> Nghe
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setLookupChar(null)}
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+              <p className="small" style={{ margin: '4px 0 0' }}>
+                {lookupChar.meaning}
+              </p>
+            </div>
+          )}
 
           <div>
             {passage.sentences.map((s, idx) => (
               <div key={idx} className="sentence-block">
                 <div className="row-between" style={{ alignItems: 'flex-start' }}>
-                  <p className="sentence-zh">{s.zh}</p>
+                  <p className="sentence-zh" title="Bấm vào chữ Hán để tra nhanh">
+                    {Array.from(s.zh).map((ch, ci) =>
+                      /[\u4e00-\u9fff]/.test(ch) ? (
+                        <button
+                          key={ci}
+                          type="button"
+                          className="hanzi-lookup-btn"
+                          onClick={() => handleLookupChar(ch)}
+                        >
+                          {ch}
+                        </button>
+                      ) : (
+                        <span key={ci}>{ch}</span>
+                      )
+                    )}
+                  </p>
                   <button
                     type="button"
                     className="btn btn-sm"
                     aria-label={`Nghe câu ${idx + 1}`}
-                    onClick={() => speakZh(s.zh, rate)}
+                    onClick={() => speakZh(s.zh, { rate, gender })}
                   >
                     <VolumeIcon size={14} />
                   </button>
