@@ -26,14 +26,14 @@ export function OnboardingModal({
   const meta = getLevelMeta(currentLevel, standard);
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <div className="modal-card modal-card-lg">
         <div className="modal-head">
           <div>
             <span className="eyebrow">Bước {step}/3 · Thiết kế lộ trình riêng</span>
-            <h3>Chào mừng bạn đến với Bút Mặc HSK</h3>
+            <h3 id="onboarding-title">Chào mừng bạn đến với Bút Mặc HSK</h3>
           </div>
-          <button type="button" className="btn-ghost btn-sm" onClick={onSkip}>
+          <button type="button" className="btn btn-sm" onClick={onSkip}>
             Bỏ qua
           </button>
         </div>
@@ -163,7 +163,7 @@ export function OnboardingModal({
           {step > 1 ? (
             <button
               type="button"
-              className="btn-ghost"
+              className="btn"
               onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
             >
               ← Quay lại
@@ -174,7 +174,7 @@ export function OnboardingModal({
           {step < 3 ? (
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
             >
               Tiếp tục →
@@ -182,7 +182,7 @@ export function OnboardingModal({
           ) : (
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               onClick={() =>
                 onComplete(
                   {

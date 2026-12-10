@@ -28,42 +28,42 @@ export function ProfileView({
   const badges = [
     {
       id: 'first-step',
-      icon: '🌱',
+      seal: '初',
       title: 'Khởi hành',
       desc: 'Hoàn thành ngày học đầu tiên',
       earned: store.streak.xp > 0,
     },
     {
       id: 'streak-3',
-      icon: '🔥',
+      seal: '恒',
       title: 'Ngọn lửa bền bỉ',
       desc: 'Đạt chuỗi 3 ngày học liên tiếp',
       earned: store.streak.longest >= 3,
     },
     {
       id: 'streak-7',
-      icon: '🏆',
+      seal: '鼎',
       title: 'Tuần lễ vàng',
       desc: 'Giữ chuỗi 7 ngày không gián đoạn',
       earned: store.streak.longest >= 7,
     },
     {
       id: 'mock-pass',
-      icon: '🎓',
+      seal: '甲',
       title: 'Vượt vũ môn',
       desc: 'Đỗ ít nhất 1 đề thi thử HSK',
       earned: passedMocks >= 1,
     },
     {
       id: 'writer',
-      icon: '✍️',
+      seal: '墨',
       title: 'Bút Mặc thành thạo',
       desc: 'Lưu tối thiểu 5 bài luyện viết',
       earned: store.savedWritings.length >= 5,
     },
     {
       id: 'xp-500',
-      icon: '⚡',
+      seal: '勤',
       title: 'Chăm chỉ 500 XP',
       desc: 'Tích lũy từ 500 điểm kinh nghiệm',
       earned: store.streak.xp >= 500,
@@ -109,9 +109,9 @@ export function ProfileView({
             <h2>{userName}</h2>
           </div>
           <div className="row-wrap">
-            <span className="pill-stat">🔥 Chuỗi hiện tại: {store.streak.current} ngày</span>
-            <span className="pill-stat">🏅 Kỷ lục: {store.streak.longest} ngày</span>
-            <span className="pill-stat">⚡ {store.streak.xp} XP</span>
+            <span className="pill-stat">Chuỗi hiện tại: {store.streak.current} ngày</span>
+            <span className="pill-stat">Kỷ lục: {store.streak.longest} ngày</span>
+            <span className="pill-stat">{store.streak.xp} XP</span>
           </div>
         </div>
         <div className="callout-soft" style={{ marginTop: 12 }}>
@@ -140,20 +140,20 @@ export function ProfileView({
         </div>
       </div>
 
-      <div className="card">
+      <section className="stack-md" aria-labelledby="badges-heading">
         <div className="section-head">
           <div>
             <span className="eyebrow">Huy hiệu thành tích</span>
-            <h3>Bộ sưu tập của bạn</h3>
+            <h3 id="badges-heading" style={{ margin: '4px 0 0' }}>Bộ sưu tập của bạn</h3>
           </div>
         </div>
-        <div className="grid-3" style={{ marginTop: 12 }}>
+        <div className="grid-3">
           {badges.map((b) => (
             <div
               key={b.id}
               className={`badge-card ${b.earned ? 'is-earned' : 'is-locked'}`}
             >
-              <div className="badge-icon">{b.icon}</div>
+              <div className="brand-seal" aria-hidden="true">{b.seal}</div>
               <div>
                 <strong>{b.title}</strong>
                 <p className="muted small">{b.desc}</p>
@@ -164,7 +164,7 @@ export function ProfileView({
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
       <div className="card">
         <div className="section-head">
@@ -175,7 +175,7 @@ export function ProfileView({
           <div className="row-wrap">
             <button
               type="button"
-              className="btn-ghost"
+              className="btn"
               onClick={() => {
                 const json = JSON.stringify(store, null, 2);
                 const blob = new Blob([json], { type: 'application/json' });
@@ -188,14 +188,14 @@ export function ProfileView({
                 setMsg('Đã tải xuống tệp sao lưu tiến độ.');
               }}
             >
-              ⬇ Xuất sao lưu JSON
+              Xuất sao lưu JSON
             </button>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               onClick={() => fileRef.current?.click()}
             >
-              ⬆ Nhập sao lưu JSON
+              Nhập sao lưu JSON
             </button>
             <input
               ref={fileRef}

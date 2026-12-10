@@ -289,7 +289,7 @@ export function RadarChartSvg({
               key={r}
               points={ringPts}
               fill="none"
-              stroke="var(--line)"
+              stroke="var(--rule)"
               strokeDasharray={r === 100 ? undefined : '3 3'}
             />
           );
@@ -303,7 +303,7 @@ export function RadarChartSvg({
           const ly = cy + Math.sin(a) * (radius + 22);
           return (
             <g key={p.skill}>
-              <line x1={cx} y1={cy} x2={x2} y2={y2} stroke="var(--line)" />
+              <line x1={cx} y1={cy} x2={x2} y2={y2} stroke="var(--rule)" />
               <text
                 x={lx}
                 y={ly + 4}
@@ -320,8 +320,8 @@ export function RadarChartSvg({
 
         <polygon
           points={polyPoints}
-          fill="rgba(166, 31, 31, 0.22)"
-          stroke="var(--accent)"
+          fill="rgba(163, 38, 29, 0.2)"
+          stroke="var(--seal)"
           strokeWidth="2"
         />
 
@@ -331,7 +331,7 @@ export function RadarChartSvg({
           const x = cx + Math.cos(a) * radius * ratio;
           const y = cy + Math.sin(a) * radius * ratio;
           return (
-            <circle key={p.skill} cx={x} cy={y} r="4" fill="var(--accent)">
+            <circle key={p.skill} cx={x} cy={y} r="4" fill="var(--seal)">
               <title>
                 {p.skill}: {Math.round(p.value)}%
               </title>
@@ -382,7 +382,13 @@ export function HeatmapSvg({
     });
   }
 
-  const fills = ['#f1ece2', '#f7d6c4', '#eb9c7a', '#cf4e38', '#a61f1f'];
+  const levelClasses = [
+    'heatmap-lvl-0',
+    'heatmap-lvl-1',
+    'heatmap-lvl-2',
+    'heatmap-lvl-3',
+    'heatmap-lvl-4',
+  ];
 
   return (
     <div className="chart-box">
@@ -401,7 +407,7 @@ export function HeatmapSvg({
             width={cell}
             height={cell}
             rx={3}
-            fill={fills[c.level]}
+            className={levelClasses[c.level]}
           >
             <title>
               {c.date}: {c.count} hoạt động
@@ -411,8 +417,8 @@ export function HeatmapSvg({
       </svg>
       <div className="heatmap-legend">
         <span>Ít</span>
-        {fills.map((f, idx) => (
-          <span key={idx} className="heatmap-swatch" style={{ background: f }} />
+        {levelClasses.map((cls, idx) => (
+          <span key={idx} className={`heatmap-swatch ${cls}`} />
         ))}
         <span>Nhiều</span>
       </div>

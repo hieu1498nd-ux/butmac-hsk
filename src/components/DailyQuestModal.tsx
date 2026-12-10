@@ -59,16 +59,16 @@ export function DailyQuestModal({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="daily-quest-title">
       <div className="modal-card modal-card-lg">
         <div className="modal-head">
           <div>
             <span className="eyebrow">
               Micro-test nhiệm vụ ngày · Yêu cầu ≥ {QUEST_PASS_THRESHOLD}%
             </span>
-            <h3>{taskLabel}</h3>
+            <h3 id="daily-quest-title">{taskLabel}</h3>
           </div>
-          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+          <button type="button" className="btn btn-sm" aria-label="Đóng" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -139,12 +139,12 @@ export function DailyQuestModal({
         <div className="modal-actions" style={{ marginTop: 16 }}>
           {!submitted ? (
             <>
-              <button type="button" className="btn-ghost" onClick={onClose}>
+              <button type="button" className="btn" onClick={onClose}>
                 Để sau
               </button>
               <button
                 type="button"
-                className="btn-primary"
+                className="btn btn-primary"
                 disabled={!allAnswered}
                 onClick={handleGrade}
               >
@@ -152,15 +152,15 @@ export function DailyQuestModal({
               </button>
             </>
           ) : result.passed ? (
-            <button type="button" className="btn-primary" onClick={onClose}>
+            <button type="button" className="btn btn-primary" onClick={onClose}>
               Hoàn tất & Tiếp tục
             </button>
           ) : (
             <>
-              <button type="button" className="btn-ghost" onClick={onClose}>
+              <button type="button" className="btn" onClick={onClose}>
                 Đóng
               </button>
-              <button type="button" className="btn-primary" onClick={handleRetry}>
+              <button type="button" className="btn btn-primary" onClick={handleRetry}>
                 Làm lại Micro-test
               </button>
             </>

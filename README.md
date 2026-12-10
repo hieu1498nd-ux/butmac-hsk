@@ -2,9 +2,20 @@
 
 Website học trực tuyến chính thức: **https://butmachsk.vercel.app**
 
-> **Lưu ý khi triển khai lần đầu:** Nếu `butmachsk.vercel.app` báo `404: DEPLOYMENT_NOT_FOUND`, mở [vercel.com/new](https://vercel.com/new), Import repo `butmac-hsk` và đặt **Project Name** là `butmachsk` rồi bấm **Deploy**.
+> **Lưu ý khi triển khai lần đầu:** Nếu `butmachsk.vercel.app` báo `404: DEPLOYMENT_NOT_FOUND`, mở [vercel.com/new](https://vercel.com/new), Import repo `butmac-hsk` và đặt **Project Name** là `butmachsk` rồi bấm **Deploy**. (Kho mã nguồn cũng tự động build/deploy GitHub Pages qua `.github/workflows/deploy.yml` khi push lên `main`.)
 
-Nền tảng web tự học tiếng Trung chuẩn **HSK 3.0 (`《新HSK教程 1–4》` cho Cấp 1–4)** và **HSK 2.0 (cho Cấp 5–6)** với tổng **6.979 từ vựng**, tích hợp bộ thiết lập mục tiêu & gợi ý lộ trình trước mỗi phần học, câu đọc Nghe & Nói phóng to nổi bật, giấy ô vuông luyện viết `方格纸`, tập viết `米字格`, **24 đề thi thử mô phỏng (HSK 2.0 & HSK 3.0)**, hệ thống xác thực tuân thủ pháp luật Việt Nam và bảng Quản trị Admin.
+Nền tảng web tự học tiếng Trung chuẩn **HSK 3.0 (`《新HSK教程 1–4》` cho Cấp 1–4)** và **HSK 2.0 (cho Cấp 5–6)** với tổng **6.979 từ vựng**, **88 mẫu ngữ pháp**, **60 bài đọc hiểu**, **72 bài Nghe & Nói**, **60 bài Luyện viết** trên giấy ô vuông `方格纸`, tập viết `米字格`, **24 đề thi thử mô phỏng (HSK 2.0 & HSK 3.0)**, hệ thống xác thực tuân thủ pháp luật Việt Nam và bảng Quản trị Admin.
+
+## Kho học liệu chi tiết theo cấp độ (HSK 1–6)
+
+| Học phần | HSK 1 | HSK 2 | HSK 3 | HSK 4 | HSK 5 | HSK 6 | Tổng cộng |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Từ vựng (100% nghĩa Việt & Hán-Việt) | 506 | 750 | 953 | 972 | 1.298 | 2.500 | **6.979 từ** |
+| Ngữ pháp & Quiz nhận diện | 15 | 15 | 15 | 15 | 14 | 14 | **88 mẫu** |
+| Đọc hiểu & Câu hỏi trắc nghiệm | 10 | 10 | 10 | 10 | 10 | 10 | **60 bài** |
+| Nghe & Nói (HSKK / Lặp lại / Hội thoại) | 12 | 12 | 12 | 12 | 12 | 12 | **72 bài** |
+| Luyện viết (`方格纸` / `缩写` HSK 6) | 10 | 10 | 10 | 10 | 10 | 10 | **60 bài** |
+| Đề thi thử mô phỏng (HSK 2.0 & 3.0) | 4 | 4 | 4 | 4 | 4 | 4 | **24 đề** |
 
 ## Cơ sở dữ liệu Giáo trình (HSK 3.0 Cấp 1–4 & HSK 2.0 Cấp 5–6)
 
@@ -36,7 +47,7 @@ node scripts/build-curriculum-db.mjs
 - **Thiết lập mục tiêu & Lưu tiến trình luyện tập**: Gợi ý lộ trình 3 giai đoạn trước lần học đầu tiên (tự động vào thẳng ở các lần quay lại); tài khoản học viên được hỏi lưu tiến trình khi chuyển mục và hiển thị mục **Tiếp tục luyện tập** ngay trên trang Tổng quan.
 - **Đăng nhập nhanh bằng Gmail / Apple ID**: Nhập trực tiếp tài khoản Gmail hoặc Apple ID (đồng ý Chính sách bảo mật khi đăng ký mới), hỗ trợ nâng cấp sang popup Firebase OAuth bất cứ lúc nào.
 - **Phân quyền rõ ràng (Khách / Học viên / Admin)**: Tài khoản khách luyện tập tự do các kỹ năng cơ bản; chỉ tài khoản học viên và Admin được vào phòng thi thử, lưu tiến trình, xem Xếp hạng, Nhật ký học và Tiến độ; Admin có bảng quản trị riêng cùng nhật ký kiểm toán.
-- **Tối ưu hiệu năng & tuân thủ pháp lý Việt Nam**: Tải lười (code-splitting) theo từng khu vực học, tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 & NĐ 13/2023/NĐ-CP với Cookie Banner, xuất JSON và quyền tự xóa dữ liệu.
+- **Tối ưu hiệu năng, giao diện & tuân thủ pháp lý Việt Nam**: Tải lười (code-splitting) theo từng khu vực học, chuẩn tương phản WCAG AA, giao diện giấy tuyên sáng (`#f6f1e7`) & nghiên mực tối (`#151311`) không thẻ lồng thẻ, kiểm thử tự động Vitest (`21` test) và tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 & NĐ 13/2023/NĐ-CP với Cookie Banner, xuất JSON và quyền tự xóa dữ liệu.
 
 ## Triển khai miễn phí trên Vercel (`https://butmachsk.vercel.app`)
 

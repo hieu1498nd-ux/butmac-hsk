@@ -198,7 +198,7 @@ export function MockExamView({
 
       {!started ? (
         <div className="stack-md">
-          <section className="band stack-md">
+          <section className="stack-md">
             <div className="row-between">
               <div>
                 <h2 style={{ margin: 0, fontSize: '1.1rem' }}>

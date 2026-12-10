@@ -88,7 +88,7 @@ export function OverviewView({
       <div className="page-head">
         <div>
           <span className="eyebrow">
-            {meta.textbookName} · Chuỗi 🔥 {store.streak.current} ngày · ⚡ {store.streak.xp} XP
+            {meta.textbookName} · Chuỗi {store.streak.current} ngày · {store.streak.xp} XP
           </span>
           <h1>{meta.title}</h1>
           <p className="page-meta">{meta.focusDescription}</p>
@@ -214,7 +214,7 @@ export function OverviewView({
         </section>
       </div>
 
-      <section className="band stack-md" aria-labelledby="upcoming-schedule-heading">
+      <section className="stack-md" aria-labelledby="upcoming-schedule-heading">
         <div className="row-between">
           <h2 id="upcoming-schedule-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
             Lịch trình học tập 7 ngày tới

@@ -541,7 +541,7 @@ export function VocabView({
           và bấm nút <em>Viết chữ</em> ở mỗi từ để luyện thứ tự nét trên ô chữ Mễ (米字格).
         </section>
       ) : (
-        <section className="band stack-md" aria-labelledby="advanced-lexicon-heading">
+        <section className="stack-md" aria-labelledby="advanced-lexicon-heading">
           <div className="row-between">
             <div>
               <h2 id="advanced-lexicon-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
@@ -557,7 +557,7 @@ export function VocabView({
             {SYNONYM_PAIRS.filter((p) => p.level === level).map((pair) => (
               <div key={pair.id} className="card stack-xs">
                 <div className="row-between">
-                  <strong style={{ color: 'var(--accent)' }}>
+                  <strong style={{ color: 'var(--seal)' }}>
                     {pair.wordA} vs {pair.wordB}
                   </strong>
                   <button

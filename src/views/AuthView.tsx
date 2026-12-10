@@ -207,7 +207,7 @@ export function AuthView({
               </div>
               <div>
                 <dt>Chuỗi hiện tại</dt>
-                <dd>🔥 {activeStore.streak.current} ngày</dd>
+                <dd>{activeStore.streak.current} ngày</dd>
               </div>
             </dl>
           </section>
@@ -244,7 +244,7 @@ export function AuthView({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  style={{ color: 'var(--accent)' }}
+                  style={{ color: 'var(--seal)' }}
                   onClick={() => setConfirmDelete(true)}
                 >
                   Xóa tài khoản

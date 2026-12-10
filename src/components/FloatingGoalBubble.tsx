@@ -30,7 +30,9 @@ export function FloatingGoalBubble({
   onUpdateGoal,
 }: FloatingGoalBubbleProps) {
   const { t } = useI18n();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 640 : false
+  );
   const [modalOpen, setModalOpen] = useState(false);
 
   const [draftLevel, setDraftLevel] = useState<HskLevel>(level);
@@ -72,9 +74,10 @@ export function FloatingGoalBubble({
     if (!dragRef.current) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-      dragRef.current.moved = true;
+    if (!dragRef.current.moved && Math.abs(dx) <= 4 && Math.abs(dy) <= 4) {
+      return;
     }
+    dragRef.current.moved = true;
     const maxX = Math.max(12, window.innerWidth - 260);
     const maxY = Math.max(12, window.innerHeight - 100);
     setPos({
@@ -97,6 +100,7 @@ export function FloatingGoalBubble({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
       >
         {collapsed ? (
           <button
@@ -105,7 +109,7 @@ export function FloatingGoalBubble({
             onClick={() => setCollapsed(false)}
             title={t.bubble.title}
           >
-            🎯 HSK {level} · 🔥{streakCurrent}
+            HSK {level} · {streakCurrent}d
           </button>
         ) : (
           <div className="bubble-body">
@@ -123,17 +127,16 @@ export function FloatingGoalBubble({
               </button>
             </div>
             <div className="bubble-metrics">
-              <span>🔥 {streakCurrent} {t.bubble.daysShort}</span>
+              <span>Chuỗi {streakCurrent} {t.bubble.daysShort}</span>
               <span>
-                ⏳{' '}
                 {daysLeft !== null
                   ? daysLeft >= 0
-                    ? `${daysLeft}d`
+                    ? `Còn ${daysLeft}d`
                     : 'Đã qua'
                   : t.bubble.noDate}
               </span>
               <span>
-                ✅ {doneTasks}/{totalTasks}
+                {doneTasks}/{totalTasks} xong
               </span>
             </div>
             <button type="button" className="bubble-edit-btn" onClick={openModal}>
@@ -144,16 +147,17 @@ export function FloatingGoalBubble({
       </div>
 
       {modalOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="goal-bubble-title">
           <div className="modal-card">
             <div className="modal-head">
               <div>
                 <span className="eyebrow">Mục tiêu cá nhân</span>
-                <h3>{t.bubble.title}</h3>
+                <h3 id="goal-bubble-title">{t.bubble.title}</h3>
               </div>
               <button
                 type="button"
-                className="btn-ghost btn-sm"
+                className="btn btn-sm"
+                aria-label="Đóng"
                 onClick={() => setModalOpen(false)}
               >
                 ✕
@@ -232,14 +236,14 @@ export function FloatingGoalBubble({
               <div className="modal-actions">
                 <button
                   type="button"
-                  className="btn-ghost"
+                  className="btn"
                   onClick={() => setModalOpen(false)}
                 >
                   {t.bubble.close}
                 </button>
                 <button
                   type="button"
-                  className="btn-primary"
+                  className="btn btn-primary"
                   onClick={() => {
                     onUpdateGoal({
                       level: draftLevel,

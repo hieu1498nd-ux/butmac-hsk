@@ -1,5 +1,6 @@
 import type { SpeakingPrompt } from '../types';
 import { EXTENDED_SPEAKING_PROMPTS } from './skillsExtended';
+import { SUPPLEMENTAL_SPEAKING_PROMPTS } from './speakingSupplemental';
 
 const BASE_SPEAKING_PROMPTS: SpeakingPrompt[] = [
   // HSK 1
@@ -447,4 +448,8 @@ const BASE_SPEAKING_PROMPTS: SpeakingPrompt[] = [
   },
 ];
 
-export const SPEAKING_PROMPTS: SpeakingPrompt[] = [...BASE_SPEAKING_PROMPTS, ...EXTENDED_SPEAKING_PROMPTS];
+export const SPEAKING_PROMPTS: SpeakingPrompt[] = [
+  ...BASE_SPEAKING_PROMPTS,
+  ...EXTENDED_SPEAKING_PROMPTS,
+  ...SUPPLEMENTAL_SPEAKING_PROMPTS,
+];

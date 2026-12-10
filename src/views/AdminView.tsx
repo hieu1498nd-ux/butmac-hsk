@@ -278,12 +278,14 @@ export function AdminView({
                 <input
                   type="search"
                   className="input"
+                  aria-label="Tìm tên hoặc email học viên"
                   placeholder="Tìm tên hoặc email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
                 <select
                   className="select"
+                  aria-label="Lọc theo vai trò"
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value as 'all' | UserRole)}
                 >
@@ -294,8 +296,8 @@ export function AdminView({
               </div>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
-              <table className="vocab-table">
+            <div className="table-wrap">
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>Học viên</th>
@@ -328,7 +330,7 @@ export function AdminView({
                         </select>
                       </td>
                       <td>
-                        🔥 {acc.streak} ngày · {acc.score} đ
+                        {acc.streak} ngày · {acc.score} đ
                       </td>
                       <td>{acc.totalMocks} lượt</td>
                       <td>
@@ -350,7 +352,7 @@ export function AdminView({
                               <button
                                 type="button"
                                 className="btn btn-sm"
-                                style={{ color: 'var(--accent)' }}
+                                style={{ color: 'var(--seal)' }}
                                 onClick={() => {
                                   const next = deleteAccountAndData(acc.uid);
                                   onRefreshAccounts(next, `Xóa tài khoản ${acc.email}`);
@@ -404,6 +406,7 @@ export function AdminView({
                 <input
                   type="text"
                   className="input"
+                  aria-label="Họ tên học viên mới"
                   placeholder="Họ tên"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
@@ -412,6 +415,7 @@ export function AdminView({
                 <input
                   type="email"
                   className="input"
+                  aria-label="Email học viên mới"
                   placeholder="Email"
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
@@ -420,6 +424,7 @@ export function AdminView({
                 <input
                   type="password"
                   className="input"
+                  aria-label="Mật khẩu học viên mới"
                   placeholder="Mật khẩu mạnh (>=8 ký tự, Hoa, thường, số)"
                   value={newPass}
                   onChange={(e) => setNewPass(e.target.value)}
@@ -427,6 +432,7 @@ export function AdminView({
                 />
                 <select
                   className="select"
+                  aria-label="Vai trò tài khoản mới"
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value as UserRole)}
                 >
@@ -524,10 +530,10 @@ export function AdminView({
                     setFeedback({ kind: 'ok', text: `Đã thêm từ vựng vào HSK ${cmsLevel}.` });
                   }}
                 >
-                  <input className="input" placeholder="Chữ Hán (VD: 坚持)" value={vHanzi} onChange={(e) => setVHanzi(e.target.value)} required />
-                  <input className="input" placeholder="Pinyin (VD: jiānchí)" value={vPinyin} onChange={(e) => setVPinyin(e.target.value)} required />
-                  <input className="input" placeholder="Nghĩa tiếng Việt" value={vMeaning} onChange={(e) => setVMeaning(e.target.value)} required />
-                  <input className="input" placeholder="Âm Hán Việt (tùy chọn)" value={vHanViet} onChange={(e) => setVHanViet(e.target.value)} />
+                  <input className="input" aria-label="Chữ Hán" placeholder="Chữ Hán (VD: 坚持)" value={vHanzi} onChange={(e) => setVHanzi(e.target.value)} required />
+                  <input className="input" aria-label="Pinyin" placeholder="Pinyin (VD: jiānchí)" value={vPinyin} onChange={(e) => setVPinyin(e.target.value)} required />
+                  <input className="input" aria-label="Nghĩa tiếng Việt" placeholder="Nghĩa tiếng Việt" value={vMeaning} onChange={(e) => setVMeaning(e.target.value)} required />
+                  <input className="input" aria-label="Âm Hán Việt" placeholder="Âm Hán Việt (tùy chọn)" value={vHanViet} onChange={(e) => setVHanViet(e.target.value)} />
                   <button type="submit" className="btn btn-primary btn-sm">
                     + Thêm từ vựng HSK {cmsLevel}
                   </button>
@@ -595,9 +601,9 @@ export function AdminView({
                     setFeedback({ kind: 'ok', text: `Đã lưu mẫu ngữ pháp HSK ${cmsLevel}.` });
                   }}
                 >
-                  <input className="input" placeholder="Tiêu đề ngữ pháp" value={gTitle} onChange={(e) => setGTitle(e.target.value)} required />
-                  <input className="input" placeholder="Công thức (VD: A + 比 + B + Adj)" value={gPattern} onChange={(e) => setGPattern(e.target.value)} required />
-                  <textarea className="input" placeholder="Giải thích ngắn gọn" value={gExplain} onChange={(e) => setGExplain(e.target.value)} required />
+                  <input className="input" aria-label="Tiêu đề ngữ pháp" placeholder="Tiêu đề ngữ pháp" value={gTitle} onChange={(e) => setGTitle(e.target.value)} required />
+                  <input className="input" aria-label="Công thức ngữ pháp" placeholder="Công thức (VD: A + 比 + B + Adj)" value={gPattern} onChange={(e) => setGPattern(e.target.value)} required />
+                  <textarea className="input" aria-label="Giải thích ngữ pháp" placeholder="Giải thích ngắn gọn" value={gExplain} onChange={(e) => setGExplain(e.target.value)} required />
                   <button type="submit" className="btn btn-primary btn-sm">
                     + Lưu ngữ pháp HSK {cmsLevel}
                   </button>
@@ -658,10 +664,10 @@ export function AdminView({
                     setFeedback({ kind: 'ok', text: `Đã thêm bài đọc HSK ${cmsLevel}.` });
                   }}
                 >
-                  <input className="input" placeholder="Tiêu đề tiếng Trung" value={rTitleZh} onChange={(e) => setRTitleZh(e.target.value)} required />
-                  <input className="input" placeholder="Tiêu đề tiếng Việt" value={rTitleVi} onChange={(e) => setRTitleVi(e.target.value)} required />
-                  <textarea className="input" placeholder="Nội dung tiếng Trung" value={rSentenceZh} onChange={(e) => setRSentenceZh(e.target.value)} required />
-                  <textarea className="input" placeholder="Bản dịch tiếng Việt" value={rSentenceVi} onChange={(e) => setRSentenceVi(e.target.value)} required />
+                  <input className="input" aria-label="Tiêu đề bài đọc tiếng Trung" placeholder="Tiêu đề tiếng Trung" value={rTitleZh} onChange={(e) => setRTitleZh(e.target.value)} required />
+                  <input className="input" aria-label="Tiêu đề bài đọc tiếng Việt" placeholder="Tiêu đề tiếng Việt" value={rTitleVi} onChange={(e) => setRTitleVi(e.target.value)} required />
+                  <textarea className="input" aria-label="Nội dung bài đọc tiếng Trung" placeholder="Nội dung tiếng Trung" value={rSentenceZh} onChange={(e) => setRSentenceZh(e.target.value)} required />
+                  <textarea className="input" aria-label="Bản dịch bài đọc tiếng Việt" placeholder="Bản dịch tiếng Việt" value={rSentenceVi} onChange={(e) => setRSentenceVi(e.target.value)} required />
                   <button type="submit" className="btn btn-primary btn-sm">
                     + Lưu bài đọc HSK {cmsLevel}
                   </button>
@@ -716,10 +722,10 @@ export function AdminView({
                     setFeedback({ kind: 'ok', text: `Đã thêm bài luyện nói/audio HSK ${cmsLevel}.` });
                   }}
                 >
-                  <input className="input" placeholder="Tên bài luyện nói" value={sTitle} onChange={(e) => setSTitle(e.target.value)} required />
-                  <input className="input" placeholder="Câu audio tiếng Trung" value={sAudioZh} onChange={(e) => setSAudioZh(e.target.value)} required />
-                  <input className="input" placeholder="Gợi ý nghĩa tiếng Việt" value={sPromptVi} onChange={(e) => setSPromptVi(e.target.value)} required />
-                  <input className="input" placeholder="Câu đáp chuẩn (để trống nếu giống câu audio)" value={sRefZh} onChange={(e) => setSRefZh(e.target.value)} />
+                  <input className="input" aria-label="Tên bài luyện nói" placeholder="Tên bài luyện nói" value={sTitle} onChange={(e) => setSTitle(e.target.value)} required />
+                  <input className="input" aria-label="Câu audio tiếng Trung" placeholder="Câu audio tiếng Trung" value={sAudioZh} onChange={(e) => setSAudioZh(e.target.value)} required />
+                  <input className="input" aria-label="Gợi ý nghĩa tiếng Việt" placeholder="Gợi ý nghĩa tiếng Việt" value={sPromptVi} onChange={(e) => setSPromptVi(e.target.value)} required />
+                  <input className="input" aria-label="Câu đáp chuẩn" placeholder="Câu đáp chuẩn (để trống nếu giống câu audio)" value={sRefZh} onChange={(e) => setSRefZh(e.target.value)} />
                   <button type="submit" className="btn btn-primary btn-sm">
                     + Lưu bài nói/audio HSK {cmsLevel}
                   </button>
@@ -783,11 +789,11 @@ export function AdminView({
                       <option value="listening">Phần Nghe hiểu</option>
                     </select>
                   </div>
-                  <input className="input" placeholder="Câu hỏi tiếng Trung" value={mPromptZh} onChange={(e) => setMPromptZh(e.target.value)} required />
+                  <input className="input" aria-label="Câu hỏi thi thử tiếng Trung" placeholder="Câu hỏi tiếng Trung" value={mPromptZh} onChange={(e) => setMPromptZh(e.target.value)} required />
                   <div className="grid-3">
-                    <input className="input" placeholder="Đáp án A" value={mOptA} onChange={(e) => setMOptA(e.target.value)} required />
-                    <input className="input" placeholder="Đáp án B" value={mOptB} onChange={(e) => setMOptB(e.target.value)} required />
-                    <input className="input" placeholder="Đáp án C" value={mOptC} onChange={(e) => setMOptC(e.target.value)} required />
+                    <input className="input" aria-label="Đáp án A" placeholder="Đáp án A" value={mOptA} onChange={(e) => setMOptA(e.target.value)} required />
+                    <input className="input" aria-label="Đáp án B" placeholder="Đáp án B" value={mOptB} onChange={(e) => setMOptB(e.target.value)} required />
+                    <input className="input" aria-label="Đáp án C" placeholder="Đáp án C" value={mOptC} onChange={(e) => setMOptC(e.target.value)} required />
                   </div>
                   <select className="select" value={mAnsIdx} onChange={(e) => setMAnsIdx(Number(e.target.value))}>
                     <option value={0}>Đáp án đúng: A</option>
@@ -890,6 +896,7 @@ export function AdminView({
               <input
                 type="password"
                 className="input"
+                aria-label="Mật khẩu quản trị mới"
                 placeholder="Mật khẩu quản trị mới (>= 10 ký tự)"
                 value={newAdminPass}
                 onChange={(e) => setNewAdminPass(e.target.value)}
